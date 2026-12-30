@@ -3,6 +3,7 @@ import { CardIndex } from "@/cards/card-index";
 import type { Card } from "@/cards/types";
 import type { DataSource } from "@/data/source";
 import { borrowedDeck } from "./borrowed";
+import { returnedNames } from "./run";
 import { runTool, type ToolContext } from "./tools";
 
 const card = (name: string, typeLine = "Artifact"): Card => ({
@@ -65,5 +66,13 @@ describe("own builds (v30)", () => {
     expect(submit(ctx(0.4, { ownBuildCheck: true })).accepted).toBe(false); // never asked
     expect(submit(ctx(0.8, { ownBuildCheck: true, borrowedRounds: 1 })).accepted).toBe(false); // still the old deck
     expect(submit(ctx(0.4, { borrowedRounds: 1 })).accepted).toBe(false); // v29
+  });
+});
+
+describe("returnedNames", () => {
+  it("keeps cards and tags, and leaves out names that weren't found", () => {
+    expect(returnedNames(JSON.stringify({ cards: [{ name: "A" }, { name: "A" }, { name: "B", found: false }] }))).toEqual(["A"]);
+    expect(returnedNames(JSON.stringify([{ tag: "removal", description: "x" }]))).toEqual(["removal"]);
+    expect(returnedNames("not json")).toEqual([]);
   });
 });

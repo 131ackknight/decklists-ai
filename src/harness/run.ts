@@ -156,7 +156,7 @@ export async function runStage(opts: {
             ];
           }
         }
-        else if (!r.isError) record.returned = cardNames(r.content);
+        else if (!r.isError) record.returned = returnedNames(r.content);
         if (r.isError) record.rejected = [r.content.slice(0, 300)];
         toolCalls.push(record);
         return { type: "tool_result", tool_use_id: u.id, content: r.content, is_error: r.isError || undefined };
@@ -172,14 +172,19 @@ export async function runStage(opts: {
   return { text, toolCalls, usage, steps, stopReason, error };
 }
 
-/** Every "name" in a tool result, in order, without repeats. */
-function cardNames(content: string): string[] {
+/** Every card name in a tool result, or tag for find_tags, in order, without repeats. Names card_info couldn't find don't count. */
+export function returnedNames(content: string): string[] {
   const names = new Set<string>();
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== "object") return;
+    const o = v as Record<string, unknown>;
+    if (o.found === false) return;
+    for (const id of [o.name, o.tag]) if (typeof id === "string") names.add(id);
+    Object.values(o).forEach(walk);
+  };
   try {
-    JSON.parse(content, (key, value) => {
-      if (key === "name" && typeof value === "string") names.add(value);
-      return value;
-    });
+    walk(JSON.parse(content));
   } catch {
     return [];
   }

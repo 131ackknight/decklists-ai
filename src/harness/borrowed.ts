@@ -7,8 +7,8 @@ import { staleUnnamed } from "./stale";
 export const BORROWED_RATE = 0.65;
 /**
  * Harness v30: unplayed cards a deck may keep, each with a reason, once it has left the list it was borrowed
- * from. The usual limit of one (stale.ts) is what decks near known lists play; scripts/own-build-check.ts
- * measures real decks that resemble no earlier list.
+ * from. Real lists under 50% of any earlier list play 2.6 on average and 68% play more than one; lists over
+ * 65% almost never play any (scripts/own-build-check.ts, 25 and 2,631 lists).
  */
 export const OWN_BUILD_KEEP_CARDS = 3;
 

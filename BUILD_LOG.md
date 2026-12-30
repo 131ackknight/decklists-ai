@@ -103,7 +103,15 @@ Same two prompts, same hidden deck, v29, $5.01 (approved after I had queued it w
 - The test game's fixes moved two decks away from the target, one card closer on one, no change on one.
 - One brew per cell: gaps of a few cards are noise. Free check on older Opus brews: v29's question would fire on 34 of 127 v13 brews, 13 of 99 v22 and 4 of 18 v24, some of them known decks with one new card.
 
-**v30** = v29 with two changes. A deck that has left the list it copied may keep up to three unplayed cards, a reason each, in the revision too; every other deck keeps the limit of one. The question is asked only when the win line needs a card no recent list in the format plays. Three is provisional: `scripts/own-build-check.ts` (free) counts such cards in real decks that resemble no earlier list.
+**v30** = v29 with two changes. A deck that has left the list it copied may keep up to three unplayed cards, a reason each, in the revision too; every other deck keeps the limit of one. The question is asked only when the win line needs a card no recent list in the format plays. The limit of three was then checked against real decks (`scripts/own-build-check.ts`, free, newest 400 lists a format, 60-card decks):
+
+| Closest earlier list | Real lists | Unplayed cards, average | More than one | More than three |
+| --- | --- | --- | --- | --- |
+| 65% or more | 2,631 | 0.03 | 0% | 0% |
+| 50 to 65% | 33 | 0.61 | 15% | 0% |
+| Under 50% | 25 | 2.56 | 68% | 32% |
+
+So three stays. Only 25 lists are that new, 3 of them Premodern. On saved Opus brews the narrower question fires on 13 instead of 51, and still on all four blind v28 brews. Of the 13, 5 look right and 8 are known decks with one unplayed card; it also now misses two expert ideas (Zur's Weirding, Nether Spirit). Replayed on v29's submissions, v30 would have let through the idea-only 5.6 deck at 22 of 60 that v29 turned into 14. It changes nothing for Opus 5.5, which never left Stasis. All 254 tests pass with the card index.
 
 ---
 

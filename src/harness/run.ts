@@ -108,12 +108,12 @@ export async function runStage(opts: {
     for (; steps < maxSteps; steps++) {
       const stream = opts.client.messages.stream({
         model: model.id,
-        max_tokens: 32000,
+        max_tokens: model.effortLevel && model.effortLevel !== "high" ? 64000 : 32000, // more thinking counts against it
         system,
         tools,
         messages,
         cache_control: { type: "ephemeral" },
-        ...(model.effort ? { output_config: { effort: "high" as const } } : {}),
+        ...(model.effort ? { output_config: { effort: model.effortLevel ?? ("high" as const) } } : {}),
       });
       const message = await stream.finalMessage();
       addUsage(usage, usageOf(model, message.usage));

@@ -87,6 +87,16 @@ Recurring theme for the post: the owner's pushback improved the work at nearly e
 
 ---
 
+## 2026-12-30 · Stepping back: what a good brewer has that this one doesn't
+
+The owner, on being offered three decks per idea: **"its about trying to see if we can get an AI to be a really good brewer"**. So the single deck has to get better, not the choice.
+
+What the record says: the brewer sees the right cards and passes on them; an AI judge picks the real deck over our brew 53% of the time; inventors' lists have been through real games and ours haven't. That pointed at practice games, in Forge or played by Claude, checked first against the owner's 68 blind panel verdicts. **The owner: "Neither".** Forge was also turned down on 2026-10-24. Closed.
+
+What is left untried is on the thinking side: the brewer has only ever run at effort "high". Fable 5.2 and the two higher levels have never been run (listed as open on 2026-11-11). It is a long shot: Fable 5.1 lost to Opus 5.5 twice here. Built, not run: `brew-one.ts --effort xhigh|max` and Fable 5.2 in the model list. The default stays "high".
+
+---
+
 ## 2026-12-30 · A third hidden deck, judged blind: the owner picks a v26 deck
 
 Hidden deck: a 5-0 red Premodern artifact deck from 2026-12-26, closest list in the brewer's data 32 of 60 (Sligh). No list in the full history plays Atog, so there was no finished deck to copy. Prompt: "Red Premodern deck built around Atog and Goblin Welder that uses cheap artifacts for fast damage". Opus 5.6, each version twice, $2.84. The owner saw four shuffled main decks with no versions or scores, was told any number was fine, and answered **"Deck 1"**.

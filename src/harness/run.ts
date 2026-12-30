@@ -276,6 +276,8 @@ export async function brewV5(
     fitCheck?: boolean;
     /** Harness v29: one question when a new idea was dropped into an existing deck (borrowed.ts). */
     borrowedCheck?: boolean;
+    /** Harness v32: see ToolContext. */
+    lookCheck?: boolean;
     /** Harness v31: see ToolContext. */
     searchSort?: ToolContext["searchSort"];
     /** Harness v30: see ToolContext. */
@@ -302,6 +304,7 @@ export async function brewV5(
     borrowedCheck: variant.borrowedCheck,
     ownBuildCheck: variant.ownBuildCheck,
     searchSort: variant.searchSort,
+    lookCheck: variant.lookCheck,
   };
   if (variant.maxCopyRate != null) ctx.lock = { cards: [], maxCopyRate: variant.maxCopyRate };
   const key = req.format ? getFormat(req.format)?.key : undefined;
@@ -607,6 +610,24 @@ export function brewV31(
 ): Promise<BrewResult> {
   const checks = { ...V27_CHECKS, ownBuildCheck: true, searchSort: "mixed" as const };
   const build: typeof brewV13 = (c, m, r, d, step) => brewV5(c, m, r, d, step, { system: V12_SYSTEM_PROMPT, extraTools: ["played_with"], ...checks, borrowedCheck: true });
+  return withTestGame(build, checks, client, model, req, deps, onStep);
+}
+
+/**
+ * Harness v32 (2026-12-30): v31, and after the borrowed question the brewer must search three function tags
+ * and open two other strategies before it submits again. v31's saved searches showed it building from memory:
+ * 49 of 50 searches were by rules text, none was for fast mana, and one brew answered the question without a
+ * single search. The brew that came closest was the only one that opened another deck of the same kind.
+ */
+export function brewV32(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  const checks = { ...V27_CHECKS, ownBuildCheck: true, searchSort: "mixed" as const };
+  const build: typeof brewV13 = (c, m, r, d, step) => brewV5(c, m, r, d, step, { system: V12_SYSTEM_PROMPT, extraTools: ["played_with"], ...checks, borrowedCheck: true, lookCheck: true });
   return withTestGame(build, checks, client, model, req, deps, onStep);
 }
 

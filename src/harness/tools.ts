@@ -11,7 +11,7 @@ import type { DataSource, QtyName } from "@/data/source";
 import { goldfish } from "@/sim/goldfish";
 import { synergyModelFor, synergyScore } from "@/synergy/feature-synergy";
 import { coachNotes, formatStaples, partnerNotes, PlanInput, type CoachNote, type Plan } from "@/coach/coach";
-import { BORROWED_RATE, borrowedDeck, OWN_BUILD_KEEP_CARDS } from "./borrowed";
+import { BORROWED_RATE, borrowedDeck, LOOK_ROUNDS, LOOK_STRATEGIES, LOOK_TAG_SEARCHES, OWN_BUILD_KEEP_CARDS } from "./borrowed";
 import { fitNotes } from "./fit";
 import { STALE_HARD_ROUNDS, STALE_KEEP_COPIES, STALE_KEEP_CARDS, staleUnnamed } from "./stale";
 
@@ -64,6 +64,10 @@ export interface ToolContext {
   ownBuild?: boolean;
   /** Harness v31: order search results by what the format's recent lists play, not by Commander popularity alone. */
   searchSort?: SearchSort;
+  /** Harness v32: after the borrowed question, the brewer must open other decks and search by tag before it submits again. */
+  lookCheck?: boolean;
+  /** What it has looked at since the question; set when the question is asked. */
+  looked?: { from: string; strategies: Set<string>; tags: Set<string>; rounds: number };
 }
 
 export interface EnginePlan {
@@ -255,6 +259,7 @@ export const TOOLS = [
       "Search every real card by what it does. This is the authority on what exists and what is legal: if a search finds nothing, try other tags or rules text before concluding a card doesn't exist.",
     schema: SearchCardsInput,
     run: (input, ctx) => {
+      for (const t of [...(input.tags ?? []), ...(input.allTags ?? [])]) if (ctx.index.tagWithDescendants(t).size) ctx.looked?.tags.add(t);
       const format = getFormat(input.format);
       const plays = ctx.searchSort && format && ctx.data.hasFormat(format.key) ? playCounts(ctx, format.key) : undefined;
       const result = searchCards(ctx.index, input, ctx.searchSort, plays);
@@ -321,6 +326,7 @@ export const TOOLS = [
     run: ({ format, strategy }, ctx) => {
       const a = ctx.data.archetype(formatKey(format), strategy);
       if (!a) return { found: false, hint: "Use a strategy name exactly as the meta tool returns it." };
+      ctx.looked?.strategies.add(a.strategy);
       const rows = (xs: typeof a.main, n: number) =>
         xs.slice(0, n).map((c) => ({ name: c.name, adoptionPercent: pct(c.adoption), avgCopies: Math.round(c.avgCopies * 10) / 10 }));
       remember(ctx, [...a.main, ...a.side].map((c) => c.name));
@@ -752,11 +758,24 @@ export const TOOLS = [
         const b = borrowedDeck(ctx.index, ctx.data, key, input.main, input.winLine ?? [], ctx.request ?? "", ctx.ownBuildCheck);
         if (b) {
           ctx.borrowedRounds = (ctx.borrowedRounds ?? 0) + 1;
+          if (ctx.lookCheck) ctx.looked = { from: b.strategy, strategies: new Set(), tags: new Set(), rounds: 0 };
           return {
             accepted: false,
             borrowedNote: `${b.shared} of ${b.size} cards are the ${b.strategy} list from ${b.date}, and no recent ${b.strategy} list plays ${b.newCards.join(" or ")}. That deck was proven at a different plan; its other cards were never chosen for yours.`,
-            howToProceed: `Build a second version of the same plan that is not a ${b.strategy} deck. Start from the win line and pick every other card, the lands included, for what the line needs: how to land it early, how to keep the opponent from getting out of it, how to finish. Search by function for each job. Then compare the two on the player's request alone, not on which has results, and submit the better one. If that is the ${b.strategy} version, use shellReason to say what the second version was and why it is worse.`,
+            howToProceed: `Build a second version of the same plan that is not a ${b.strategy} deck. Start from the win line and pick every other card, the lands included, for what the line needs: how to land it early, how to keep the opponent from getting out of it, how to finish. ${ctx.lookCheck ? `Look before you build: write down the jobs the plan needs done, find the tags for them with find_tags, and search at least ${LOOK_TAG_SEARCHES} different tags with search_cards (your own list of cards from memory is what led to the ${b.strategy} deck). Then open at least ${LOOK_STRATEGIES} other strategies from meta with archetype, ones that do some of the same jobs in another way, and see what they use. ` : "Search by function for each job. "}Then compare the two on the player's request alone, not on which has results, and submit the better one. If that is the ${b.strategy} version, use shellReason to say what the second version was and why it is worse.`,
           };
+        }
+      }
+      // Harness v32: the second version has to come from looking, not from the same memory as the first.
+      if (ctx.looked && input.label !== "stock" && ctx.looked.rounds < LOOK_ROUNDS) {
+        const others = [...ctx.looked.strategies].filter((s) => s !== ctx.looked!.from).length;
+        const errors = [
+          ...(ctx.looked.tags.size < LOOK_TAG_SEARCHES ? [`You have searched ${ctx.looked.tags.size} of at least ${LOOK_TAG_SEARCHES} function tags for the plan's jobs since the ${ctx.looked.from} question (find_tags, then search_cards with tags).`] : []),
+          ...(others < LOOK_STRATEGIES ? [`You have opened ${others} of at least ${LOOK_STRATEGIES} strategies other than ${ctx.looked.from} (meta, then archetype).`] : []),
+        ];
+        if (errors.length) {
+          ctx.looked.rounds++;
+          return { accepted: false, errors, howToProceed: "Look first, then decide again which version is better for the player's request, and submit it." };
         }
       }
       // Harness v25: spells no recent list in the format plays, not new, and not asked for: replace or justify, once.

@@ -69,6 +69,28 @@ describe("own builds (v30)", () => {
   });
 });
 
+describe("looking before the second version (v32)", () => {
+  it("sends the deck back until tags were searched and other decks opened, at most twice", () => {
+    const deps = { ...unplayed(0.8), hasFormat: () => true, archetype: (_f: string, strategy: string) => ({ strategy, lists: 9, main: [], side: [] }) } as unknown as DataSource;
+    const tagged = new CardIndex({ cards: index.cards.map((c) => ({ ...c, tags: ["t1", "t2", "t3"] })), tags: ["t1", "t2", "t3"].map((slug) => ({ slug, label: slug, description: "", aliases: [], parents: [], children: [] })) });
+    const start = (): ToolContext => ({ index: tagged, data: deps, seen: new Set(["new engine", "old lock"]), submitted: null, request: "a deck", borrowedCheck: true, lookCheck: true });
+    const submit = (c: ToolContext) => JSON.parse(runTool("submit_deck", { format: "Premodern", main, label: "brew", winLine: line("New Engine") }, c).content);
+
+    const lazy = start();
+    expect(submit(lazy).howToProceed).toContain("find_tags");
+    expect(submit(lazy).errors).toHaveLength(2);
+    expect(submit(lazy).accepted).toBe(false);
+    expect(submit(lazy).accepted).toBe(true); // never lost to the check
+
+    const looked = start();
+    submit(looked);
+    for (const t of ["t1", "t2", "t3", "made-up"]) runTool("search_cards", { format: "Premodern", tags: [t] }, looked);
+    expect(submit(looked).errors).toHaveLength(1);
+    for (const s of ["Old Prison", "Other", "Third"]) looked.looked!.strategies.add(s);
+    expect(submit(looked).accepted).toBe(true);
+  });
+});
+
 describe("returnedNames", () => {
   it("keeps cards and tags, and leaves out names that weren't found", () => {
     expect(returnedNames(JSON.stringify({ cards: [{ name: "A" }, { name: "A" }, { name: "B", found: false }] }))).toEqual(["A"]);

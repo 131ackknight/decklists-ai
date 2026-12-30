@@ -11,6 +11,11 @@ export const BORROWED_RATE = 0.65;
  * 65% almost never play any (scripts/own-build-check.ts, 25 and 2,631 lists).
  */
 export const OWN_BUILD_KEEP_CARDS = 3;
+/** Harness v32: what a brew must look at after the borrowed question, before it may submit again. */
+export const LOOK_STRATEGIES = 2;
+export const LOOK_TAG_SEARCHES = 3;
+/** How often a submission is sent back for not having looked, so a brew is never lost to it. */
+export const LOOK_ROUNDS = 2;
 
 /**
  * Harness v29: a new idea dropped into an old deck. v6 capped every brew's copy rate and the owner preferred

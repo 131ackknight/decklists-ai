@@ -89,7 +89,7 @@ describe("searchCards result order (v31)", () => {
 
 describe("searchCards", () => {
   it("matches every type word when they come as one string", () => {
-    const names = (types: string | string[]) => searchCards(index, { format: "vintage", types }).cards.map((c) => c.name);
+    const names = (types: string | string[]) => searchCards(index, { format: "legacy", types }).cards.map((c) => c.name);
     expect(names("land legendary")).toEqual(names(["legendary", "land"]));
     expect(names("land legendary")).toContain("Otawara, Soaring City");
   });

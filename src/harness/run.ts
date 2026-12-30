@@ -27,6 +27,8 @@ export interface ToolCallRecord {
   accepted?: boolean;
   /** Which pipeline stage made the call. */
   stage?: string;
+  /** For the reading tools: the card names that came back, so "never saw it" and "saw it and passed" can be told apart later. */
+  returned?: string[];
   /** For rejected submissions: why, so failures can be diagnosed from the results file. */
   rejected?: string[];
 }
@@ -154,6 +156,7 @@ export async function runStage(opts: {
             ];
           }
         }
+        else if (!r.isError) record.returned = cardNames(r.content);
         if (r.isError) record.rejected = [r.content.slice(0, 300)];
         toolCalls.push(record);
         return { type: "tool_result", tool_use_id: u.id, content: r.content, is_error: r.isError || undefined };
@@ -167,6 +170,20 @@ export async function runStage(opts: {
     error = err instanceof Anthropic.APIError ? `API ${err.status}: ${err.message}` : (err as Error).message;
   }
   return { text, toolCalls, usage, steps, stopReason, error };
+}
+
+/** Every "name" in a tool result, in order, without repeats. */
+function cardNames(content: string): string[] {
+  const names = new Set<string>();
+  try {
+    JSON.parse(content, (key, value) => {
+      if (key === "name" && typeof value === "string") names.add(value);
+      return value;
+    });
+  } catch {
+    return [];
+  }
+  return [...names];
 }
 
 /** Harness v2: one loop with every tool and the v2 system prompt. */
@@ -254,6 +271,8 @@ export async function brewV5(
     fitCheck?: boolean;
     /** Harness v29: one question when a new idea was dropped into an existing deck (borrowed.ts). */
     borrowedCheck?: boolean;
+    /** Harness v31: see ToolContext. */
+    searchSort?: ToolContext["searchSort"];
     /** Harness v30: see ToolContext. */
     ownBuildCheck?: boolean;
   } = { system: V5_SYSTEM_PROMPT },
@@ -277,6 +296,7 @@ export async function brewV5(
     fitCheck: variant.fitCheck,
     borrowedCheck: variant.borrowedCheck,
     ownBuildCheck: variant.ownBuildCheck,
+    searchSort: variant.searchSort,
   };
   if (variant.maxCopyRate != null) ctx.lock = { cards: [], maxCopyRate: variant.maxCopyRate };
   const key = req.format ? getFormat(req.format)?.key : undefined;
@@ -564,6 +584,23 @@ export function brewV30(
   onStep?: (step: number, note: string) => void,
 ): Promise<BrewResult> {
   const checks = { ...V27_CHECKS, ownBuildCheck: true };
+  const build: typeof brewV13 = (c, m, r, d, step) => brewV5(c, m, r, d, step, { system: V12_SYSTEM_PROMPT, extraTools: ["played_with"], ...checks, borrowedCheck: true });
+  return withTestGame(build, checks, client, model, req, deps, onStep);
+}
+
+/**
+ * Harness v31 (2026-12-30): v30, with search results ordered by the format's own play. Since the first
+ * version, search has been sorted by Commander popularity and cut at 20, a stopgap that was meant to go once
+ * play rates arrived (BUILD_LOG, step 5). scripts/search-order-check.ts compares the orders.
+ */
+export function brewV31(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  const checks = { ...V27_CHECKS, ownBuildCheck: true, searchSort: "mixed" as const };
   const build: typeof brewV13 = (c, m, r, d, step) => brewV5(c, m, r, d, step, { system: V12_SYSTEM_PROMPT, extraTools: ["played_with"], ...checks, borrowedCheck: true });
   return withTestGame(build, checks, client, model, req, deps, onStep);
 }

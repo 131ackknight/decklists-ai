@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { CardIndex } from "@/cards/card-index";
 import { getFormat } from "@/cards/formats";
 import { normalizeName } from "@/cards/names";
-import { SearchCardsInput, searchCards } from "@/cards/search";
+import { SearchCardsInput, searchCards, type SearchSort } from "@/cards/search";
 import { compareToArchetype } from "@/checker/archetype-mana";
 import { checkDeck, type CheckResult } from "@/checker/check";
 import { cardsSeen, probAtLeast, probEachGroup } from "@/checker/odds";
@@ -62,6 +62,8 @@ export interface ToolContext {
   ownBuildCheck?: boolean;
   /** Set for the revision when the brew was such a deck. */
   ownBuild?: boolean;
+  /** Harness v31: order search results by what the format's recent lists play, not by Commander popularity alone. */
+  searchSort?: SearchSort;
 }
 
 export interface EnginePlan {
@@ -110,6 +112,22 @@ export interface SubmittedDeck {
   /** Harness v4: the plan, the coach's notes on the accepted deck, and the brewer's answers. */
   plan?: Plan | null;
   coach?: { notes: CoachNote[]; responses: { id: string; response: string }[]; rounds: number };
+}
+
+const playCache = new WeakMap<DataSource, Map<string, Map<string, number>>>();
+/** How many recent lists in the format play a card, main or side. */
+function playCounts(ctx: ToolContext, format: string): (card: { name: string }) => number {
+  const formats = playCache.get(ctx.data) ?? playCache.set(ctx.data, new Map()).get(ctx.data)!;
+  let counts = formats.get(format);
+  if (!counts) {
+    counts = new Map();
+    for (const l of ctx.data.recentLists(format)) {
+      for (const n of new Set([...l.main, ...l.side].map((c) => normalizeName(ctx.index.getCard(c.name)?.name ?? c.name)))) counts.set(n, (counts.get(n) ?? 0) + 1);
+    }
+    formats.set(format, counts);
+  }
+  const found = counts;
+  return (card) => found.get(normalizeName(card.name)) ?? 0;
 }
 
 interface ToolDef<S extends z.ZodTypeAny> {
@@ -237,7 +255,9 @@ export const TOOLS = [
       "Search every real card by what it does. This is the authority on what exists and what is legal: if a search finds nothing, try other tags or rules text before concluding a card doesn't exist.",
     schema: SearchCardsInput,
     run: (input, ctx) => {
-      const result = searchCards(ctx.index, input);
+      const format = getFormat(input.format);
+      const plays = ctx.searchSort && format && ctx.data.hasFormat(format.key) ? playCounts(ctx, format.key) : undefined;
+      const result = searchCards(ctx.index, input, ctx.searchSort, plays);
       remember(ctx, result.cards.map((c) => c.name));
       return result;
     },

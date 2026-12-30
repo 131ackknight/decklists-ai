@@ -71,6 +71,22 @@ const index = new CardIndex({
   ],
 });
 
+describe("searchCards result order (v31)", () => {
+  const plays = (c: { name: string }) => ({ "Wirewood Symbiote": 9, "Swords to Plowshares": 3 })[c.name] ?? 0;
+  const names = (sort?: "commander" | "played" | "mixed") => searchCards(index, { format: "legacy", types: "", limit: 3 }, sort, plays).cards.map((c) => c.name);
+
+  it("puts played cards first, or takes turns, and leaves the old order alone by default", () => {
+    expect(names()[0]).toBe("Llanowar Elves");
+    expect(names("played")).toEqual(["Wirewood Symbiote", "Swords to Plowshares", "Llanowar Elves"]);
+    expect(names("mixed").slice(0, 2)).toEqual(["Wirewood Symbiote", "Llanowar Elves"]);
+  });
+
+  it("loses no result and repeats none", () => {
+    const all = (sort?: "mixed") => searchCards(index, { format: "legacy" }, sort, plays).cards.map((c) => c.name).sort();
+    expect(all("mixed")).toEqual(all());
+  });
+});
+
 describe("searchCards", () => {
   it("matches a parent tag through its children", () => {
     const r = searchCards(index, { format: "legacy", tags: ["removal"] });

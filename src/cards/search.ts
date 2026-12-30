@@ -86,7 +86,7 @@ export function searchCards(index: CardIndex, raw: SearchCardsInput, sort: Searc
     return { tag: t, set };
   });
   const colors = input.colors ? new Set(input.colors) : null;
-  const types = (input.types ?? []).map((t) => t.toLowerCase());
+  const types = (input.types ?? []).flatMap((t) => t.toLowerCase().split(/[\s,]+/)).filter(Boolean);
   const text = input.text?.toLowerCase();
   const keyword = input.keyword?.toLowerCase();
 

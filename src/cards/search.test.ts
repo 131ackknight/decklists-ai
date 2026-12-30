@@ -88,6 +88,12 @@ describe("searchCards result order (v31)", () => {
 });
 
 describe("searchCards", () => {
+  it("matches every type word when they come as one string", () => {
+    const names = (types: string | string[]) => searchCards(index, { format: "vintage", types }).cards.map((c) => c.name);
+    expect(names("land legendary")).toEqual(names(["legendary", "land"]));
+    expect(names("land legendary")).toContain("Otawara, Soaring City");
+  });
+
   it("matches a parent tag through its children", () => {
     const r = searchCards(index, { format: "legacy", tags: ["removal"] });
     expect(r.cards.map((c) => c.name).sort()).toEqual(["Otawara, Soaring City", "Swords to Plowshares"]);

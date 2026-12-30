@@ -3,7 +3,7 @@
  *
  *   pnpm exec tsx scripts/brew-one.ts --format Premodern --prompt "..." [--harness v13|v20|v23|...|v28] [--model claude-opus-5-5]
  *
- * Prints the deck and the brewer's notes, saves evals/results/round4/one-<slug>-<harness>-<model>.json,
+ * Prints the deck and the brewer's notes, saves evals/results/round4/one-<slug>-<format>-<harness>-<model>.json,
  * and records the run in evals/runs.jsonl.
  */
 import Anthropic from "@anthropic-ai/sdk";
@@ -36,7 +36,7 @@ async function main() {
   const index = loadCardIndex();
   const data = await FileDataSource.load("data/reference-lists.jsonl", index);
   const slug = prompt!.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
-  const out = `evals/results/round4/one-${slug}-${harness}-${modelId}.json`;
+  const out = `evals/results/round4/one-${slug}-${format!.toLowerCase()}-${harness}-${modelId}.json`;
   if (existsSync(out)) throw new Error(`${out} exists; change the prompt or move the file.`);
   const run = { script: "brew-one", file: out, tests: [] as string[], harness, model: modelId, data: dataFingerprint() };
   const started = recordRun({ event: "started", ...run, items: 1 });

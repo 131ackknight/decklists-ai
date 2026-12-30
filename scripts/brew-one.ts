@@ -1,7 +1,7 @@
 /**
  * Brew one deck for a prompt, with today's 90-day data (like round 4's fresh track). (2026-11-08)
  *
- *   pnpm exec tsx scripts/brew-one.ts --format Premodern --prompt "..." [--harness v13|v20|v23] [--model claude-opus-5-5]
+ *   pnpm exec tsx scripts/brew-one.ts --format Premodern --prompt "..." [--harness v13|v20|v23|...|v28] [--model claude-opus-5-5]
  *
  * Prints the deck and the brewer's notes, saves evals/results/round4/one-<slug>-<harness>-<model>.json,
  * and records the run in evals/runs.jsonl.
@@ -11,7 +11,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { loadCardIndex } from "../src/cards/load";
 import { FileDataSource } from "../src/data/source";
 import { MODELS } from "../src/harness/models";
-import { brewV13, brewV20, brewV23, brewV24, brewV25, brewV26, type BrewResult } from "../src/harness/run";
+import { brewV13, brewV20, brewV23, brewV24, brewV25, brewV26, brewV27, brewV28, type BrewResult } from "../src/harness/run";
 import { dataFingerprint, recordRun } from "../evals/register";
 
 try {
@@ -28,7 +28,9 @@ const modelId = arg("model", "claude-opus-5-5")!;
 const model = MODELS[modelId];
 if (!prompt || !format) throw new Error('Pass --format and --prompt "..."');
 if (!model) throw new Error(`Unknown model ${modelId}`);
-if (!["v13", "v20", "v23", "v24", "v25", "v26"].includes(harness)) throw new Error("--harness v13, v20, v23, v24, v25 or v26");
+const BREWERS: Record<string, typeof brewV13> = { v13: brewV13, v20: brewV20, v23: brewV23, v24: brewV24, v25: brewV25, v26: brewV26, v27: brewV27, v28: brewV28 };
+const brewer = BREWERS[harness];
+if (!brewer) throw new Error(`--harness ${Object.keys(BREWERS).join(", ")}`);
 
 async function main() {
   const index = loadCardIndex();
@@ -39,9 +41,8 @@ async function main() {
   const run = { script: "brew-one", file: out, tests: [] as string[], harness, model: modelId, data: dataFingerprint() };
   const started = recordRun({ event: "started", ...run, items: 1 });
   const req = { prompt: prompt!, format };
-  const brewer = harness === "v20" ? brewV20 : harness === "v23" ? brewV23 : harness === "v24" ? brewV24 : harness === "v25" ? brewV25 : harness === "v26" ? brewV26 : brewV13;
   const r: BrewResult = await brewer(new Anthropic(), model, req, { index, data });
-  writeFileSync(out, JSON.stringify({ ranAt: new Date().toISOString(), harness, model: modelId, prompt, format, complete: true, results: [{ id: slug, prompt, format, text: r.text, deck: r.deck, borrow: r.borrow, landSwap: r.landSwap, costUsd: r.costUsd, steps: r.steps, errors: r.error ? [r.error] : [] }] }, null, 1));
+  writeFileSync(out, JSON.stringify({ ranAt: new Date().toISOString(), harness, model: modelId, prompt, format, complete: true, results: [{ id: slug, prompt, format, text: r.text, deck: r.deck, borrow: r.borrow, playtest: r.playtest, landSwap: r.landSwap, costUsd: r.costUsd, steps: r.steps, errors: r.error ? [r.error] : [] }] }, null, 1));
   recordRun({ event: "finished", ...run, items: 1, decks: r.deck ? 1 : 0, costUsd: Math.round(r.costUsd * 10000) / 10000, complete: true, commit: started.commit, dirty: started.dirty });
   const lines = (xs: { qty: number; name: string }[]) => xs.map((l) => `${l.qty} ${l.name}`).join("\n");
   const count = (xs: { qty: number }[]) => xs.reduce((n, l) => n + l.qty, 0);

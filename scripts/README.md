@@ -1,6 +1,6 @@
 # Scripts
 
-66 scripts. Each line below is the first sentence of the script's own header comment, and the header says how to run it. The [build log](../BUILD_LOG.md) has the question each one was written for and what it found.
+67 scripts. Each line below is the first sentence of the script's own header comment, and the header says how to run it. The [build log](../BUILD_LOG.md) has the question each one was written for and what it found.
 
 ## Runs that call the model (paid)
 
@@ -80,6 +80,7 @@ Each was written to answer one question in the build log. They read saved builds
 | [ceiling-check.ts](ceiling-check.ts) | What is the best possible score on this test, and what does the prompt hide? |
 | [color-rule-check.ts](color-rule-check.ts) | What would a color rule do? |
 | [consensus-check.ts](consensus-check.ts) | Would a vote over several builds of the same deck beat one build? |
+| [fit-check.ts](fit-check.ts) | How often the v27 check (src/harness/fit.ts) speaks up on saved brews and on real players' lists. |
 | [idea-lands-check.ts](idea-lands-check.ts) | Do lands come back when the brewer has the deck's idea? |
 | [land-cut-check.ts](land-cut-check.ts) | The lands the brewer cut from, and added to, the list it built on: which were mistakes? |
 | [land-fix-check.ts](land-fix-check.ts) | Can code fix the lands from real decks in the deck's own colors? |

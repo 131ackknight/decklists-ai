@@ -11,6 +11,7 @@ import type { DataSource, QtyName } from "@/data/source";
 import { goldfish } from "@/sim/goldfish";
 import { synergyModelFor, synergyScore } from "@/synergy/feature-synergy";
 import { coachNotes, formatStaples, partnerNotes, PlanInput, type CoachNote, type Plan } from "@/coach/coach";
+import { fitNotes } from "./fit";
 import { STALE_HARD_ROUNDS, STALE_KEEP_COPIES, STALE_KEEP_CARDS, staleUnnamed } from "./stale";
 
 /** State shared by one brew's tool calls. */
@@ -50,6 +51,9 @@ export interface ToolContext {
   staleRounds?: number;
   /** Harness v26: the stale check runs on every submission (up to STALE_HARD_ROUNDS send-backs), and only one such card (up to 4 copies) may stay with a reason. */
   staleHard?: boolean;
+  /** Harness v27: ask once about cards that work against their own deck (fit.ts). */
+  fitCheck?: boolean;
+  fitRounds?: number;
 }
 
 export interface EnginePlan {
@@ -733,6 +737,19 @@ export const TOOLS = [
             howToProceed: ctx.staleHard
               ? `${why} Most cards like these are wrong: real decks play at most one. Replace each with ${find}. You may keep one of them, up to ${STALE_KEEP_COPIES} copies, if it truly earns its slot: resubmit with cardNoteResponses using id 'stale-<card name>' saying why.${tooMany ? ` You kept ${kept.length} (${kept.reduce((n, c) => n + c.qty, 0)} copies): keep at most one.` : ""}`
               : `${why} Replace each with ${find}, or resubmit with cardNoteResponses using id 'stale-<card name>' saying why it stays.`,
+          };
+        }
+      }
+      // Harness v27: cards that work against their own deck. Asked once; a change or a reason both answer it.
+      if (ctx.fitCheck && input.label !== "stock" && (ctx.fitRounds ?? 0) < 1) {
+        const answered = new Set((input.cardNoteResponses ?? []).map((r) => r.id.toLowerCase()));
+        const open = fitNotes(ctx.index, input.main).filter((n) => !answered.has(n.id.toLowerCase()));
+        if (open.length) {
+          ctx.fitRounds = (ctx.fitRounds ?? 0) + 1;
+          return {
+            accepted: false,
+            fitNotes: open.map(({ id, message }) => ({ id, message })),
+            howToProceed: "These cards may work against this deck. Good decks do this on purpose when the payoff is worth it, so judge each one: replace the card, change the cards around it, or keep it and resubmit with cardNoteResponses under its id, naming the cards in this deck that make it work.",
           };
         }
       }

@@ -147,6 +147,8 @@ export async function runStage(opts: {
               ...(body.reason ? [body.reason, ...(body.cards ?? [])] : []),
               ...(body.coachNotes ?? []).map((n: { id: string; message: string }) => `coach ${n.id}: ${n.message}`),
               ...(body.cardNotes ?? []).map((n: { id: string; message: string }) => `card ${n.id}: ${n.message}`),
+              ...(body.staleNote ?? []).map((n: string) => `stale: ${n}`),
+              ...(body.fitNotes ?? []).map((n: { id: string; message: string }) => `${n.id}: ${n.message}`),
               ...(body.stapleNote ?? []).map((n: string) => `staple: ${n}`),
             ];
           }
@@ -247,6 +249,8 @@ export async function brewV5(
     staleCheck?: boolean;
     /** Harness v26: that check on every submission, with a reason taken for one such card at most. */
     staleHard?: boolean;
+    /** Harness v27: one question about cards that work against their own deck (fit.ts). */
+    fitCheck?: boolean;
   } = { system: V5_SYSTEM_PROMPT },
 ): Promise<BrewResult> {
   const started = Date.now();
@@ -265,6 +269,7 @@ export async function brewV5(
     needsMax: variant.needsMax,
     staleCheck: variant.staleCheck,
     staleHard: variant.staleHard,
+    fitCheck: variant.fitCheck,
   };
   if (variant.maxCopyRate != null) ctx.lock = { cards: [], maxCopyRate: variant.maxCopyRate };
   const key = req.format ? getFormat(req.format)?.key : undefined;
@@ -475,6 +480,50 @@ export function brewV26(
     staleCheck: true,
     staleHard: true,
   });
+}
+
+/** What submit_deck enforces from v27 on, in the brew and in a revision of it. */
+const V27_CHECKS = {
+  requireWinLine: true,
+  strictBrew: true,
+  requireNeeds: true,
+  cardChecksV2: true,
+  needsMax: 16,
+  staleCheck: true,
+  staleHard: true,
+  fitCheck: true,
+} satisfies Partial<ToolContext>;
+
+/**
+ * Harness v27 (2026-12-30): v26 plus one question about cards that work against their own deck (fit.ts).
+ * v26 catches cards nobody plays; the owner's second live brew was a "big whiff" made of cards people do
+ * play, that didn't fit each other. No model call of its own: at most one more submission. Run it on the
+ * date-correct card pool, like v22 (the runner's job).
+ */
+export function brewV27(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  return brewV5(client, model, req, deps, onStep, { system: V12_SYSTEM_PROMPT, extraTools: ["played_with"], ...V27_CHECKS });
+}
+
+/**
+ * Harness v28 (2026-12-30): v27, then v19's test game and one revision. The game was dropped with v19 on
+ * the automatic score (-0.4 on the same decks), but it is the only step the owner's blind panel leaned
+ * towards (13 of 17 against v13's 10, not proven), and the live site never had it. The revision keeps
+ * every v27 check, so a fix can't bring back a card nobody plays.
+ */
+export function brewV28(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  return withTestGame(brewV27, V27_CHECKS, client, model, req, deps, onStep);
 }
 
 /**
@@ -696,6 +745,8 @@ async function reviseBrew(
   findings: string,
   instruction: string,
   onStep?: (step: number, note: string) => void,
+  /** The later harnesses' submit_deck checks, so a revision answers to the same rules as the brew. */
+  checks: Partial<ToolContext> = {},
 ): Promise<{ stage: StageResult; deck: SubmittedDeck | null }> {
   const ctx: ToolContext = {
     ...deps,
@@ -707,6 +758,7 @@ async function reviseBrew(
     cardChecksV2: true,
     cardNoteRounds: 1,
     request: req.prompt,
+    ...checks,
   };
   for (const l of [...deck.main, ...deck.side]) ctx.seen.add(normalizeName(deps.index.getCard(l.name)?.name ?? l.name));
   const lines = (xs: { qty: number; name: string }[]) => xs.map((l) => `${l.qty} ${l.name}`).join("\n");
@@ -715,6 +767,7 @@ async function reviseBrew(
     `The player asked: ${req.prompt}`,
     `You built this deck:\n${lines(deck.main)}\n\nSideboard\n${lines(deck.side)}`,
     deck.winLine ? `Its win line: ${deck.winLine.map((w) => `${w.card} (${w.does})`).join(" -> ")}` : "",
+    checks.fitCheck && deck.cardNoteResponses?.length ? `Reasons you gave for cards you kept (send them again in cardNoteResponses if those cards stay):\n${deck.cardNoteResponses.map((r) => `${r.id}: ${r.response}`).join("\n")}` : "",
     findings,
     instruction,
   ]
@@ -740,7 +793,20 @@ async function reviseBrew(
  * judged cards one at a time and moved no yardstick. Owner: "build the lean v19
  * on v13 (playtest instead of the reviewer, 1 game, top 3 problems)."
  */
-export async function brewV19(
+export function brewV19(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  return withTestGame(brewV13, {}, client, model, req, deps, onStep);
+}
+
+/** A brew, one dealt game with it, and one revision of the problems the game showed (v19, v28). */
+async function withTestGame(
+  build: typeof brewV13,
+  checks: Partial<ToolContext>,
   client: Anthropic,
   model: ModelConfig,
   req: BrewRequest,
@@ -748,7 +814,7 @@ export async function brewV19(
   onStep?: (step: number, note: string) => void,
 ): Promise<BrewResult> {
   const started = Date.now();
-  const first = await brewV13(client, model, req, deps, onStep);
+  const first = await build(client, model, req, deps, onStep);
   if (!first.deck) return first;
   const usage = { ...first.usage };
   let cost = first.costUsd;
@@ -773,6 +839,7 @@ export async function brewV19(
     `You played it in a test game against ${tested.opponent}, the most-played deck in the format. The problems that hurt it most:\n${problems.map((p, i) => `${i + 1}. ${p.problem} Suggested fix: ${p.fix}`).join("\n")}`,
     "For each problem, either fix it (the suggested fix or a better one) or keep the deck as it is and say why in one line. Fix the deck's own plan first; don't fill it with cards for this one matchup. Look up any new card with card_info. Then resubmit the whole deck with submit_deck (same rules: winLine, winTurn, needs, exactly 60). Final answer: what you changed and why, in a few lines.",
     onStep,
+    checks,
   );
   addUsage(usage, revised.usage);
   cost += costUsd(model, revised.usage);

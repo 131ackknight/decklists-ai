@@ -20,6 +20,7 @@ export const MODELS: Record<string, ModelConfig> = {
   "claude-haiku-5-5": { id: "claude-haiku-5-5", input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125, effort: true, longPrompt: { over: 100_000, factor: 5 } },
   "claude-sonnet-5-5": { id: "claude-sonnet-5-5", input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5, effort: true },
   "claude-opus-5-5": { id: "claude-opus-5-5", input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5, effort: true },
+  "claude-opus-5-6": { id: "claude-opus-5-6", input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5, effort: true },
   "claude-fable-5-1": { id: "claude-fable-5-1", input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5, effort: true },
 };
 

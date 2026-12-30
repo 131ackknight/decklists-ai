@@ -11,7 +11,7 @@ import type { DataSource, QtyName } from "@/data/source";
 import { goldfish } from "@/sim/goldfish";
 import { synergyModelFor, synergyScore } from "@/synergy/feature-synergy";
 import { coachNotes, formatStaples, partnerNotes, PlanInput, type CoachNote, type Plan } from "@/coach/coach";
-import { borrowedDeck } from "./borrowed";
+import { BORROWED_RATE, borrowedDeck, OWN_BUILD_KEEP_CARDS } from "./borrowed";
 import { fitNotes } from "./fit";
 import { STALE_HARD_ROUNDS, STALE_KEEP_COPIES, STALE_KEEP_CARDS, staleUnnamed } from "./stale";
 
@@ -58,6 +58,10 @@ export interface ToolContext {
   /** Harness v29: ask once when a new idea was dropped into an existing deck (borrowed.ts). */
   borrowedCheck?: boolean;
   borrowedRounds?: number;
+  /** Harness v30: the question is asked only about ideas no recent list plays, and a deck that then leaves the old list may keep more unplayed cards. */
+  ownBuildCheck?: boolean;
+  /** Set for the revision when the brew was such a deck. */
+  ownBuild?: boolean;
 }
 
 export interface EnginePlan {
@@ -95,6 +99,8 @@ export interface SubmittedDeck {
   winLine?: { card: string; does: string }[];
   winTurn?: number;
   winLineDrawnPct?: number;
+  /** Harness v30: built away from the existing list it first copied. */
+  ownBuild?: boolean;
   /** Harness v12: what each requested card needs, and the cards that provide it. */
   needs?: { for: string; role: string; cards: string[]; copies: number }[];
   cardNotes?: CoachNote[];
@@ -723,7 +729,7 @@ export const TOOLS = [
       }
       // Harness v29: a new idea inside an existing deck. Before the card-level checks: it can change most of the deck.
       if (ctx.borrowedCheck && input.label !== "stock" && (ctx.borrowedRounds ?? 0) < 1) {
-        const b = borrowedDeck(ctx.index, ctx.data, key, input.main, input.winLine ?? [], ctx.request ?? "");
+        const b = borrowedDeck(ctx.index, ctx.data, key, input.main, input.winLine ?? [], ctx.request ?? "", ctx.ownBuildCheck);
         if (b) {
           ctx.borrowedRounds = (ctx.borrowedRounds ?? 0) + 1;
           return {
@@ -736,11 +742,14 @@ export const TOOLS = [
       // Harness v25: spells no recent list in the format plays, not new, and not asked for: replace or justify, once.
       // v26 (staleHard): every submission, at most STALE_HARD_ROUNDS times so a brew can't be lost to it, and only
       // one such card (up to 4 copies) may stay with a reason; real decks play about that many.
+      const ownBuild = !!ctx.ownBuildCheck && (!!ctx.ownBuild || (ctx.borrowedRounds ?? 0) > 0) && (ctx.data.copyRate(key, input.main)?.rate ?? 0) < BORROWED_RATE;
+      const keepCards = ownBuild ? OWN_BUILD_KEEP_CARDS : STALE_KEEP_CARDS;
+      const keepCopies = ownBuild ? OWN_BUILD_KEEP_CARDS * 4 : STALE_KEEP_COPIES;
       if (ctx.staleCheck && (ctx.staleRounds ?? 0) < (ctx.staleHard ? STALE_HARD_ROUNDS : 1)) {
         const answered = new Set((input.cardNoteResponses ?? []).map((r) => r.id.toLowerCase()));
         const all = staleUnnamed(ctx.index, ctx.data, key, input.main, ctx.request ?? "");
         const kept = all.filter((c) => answered.has(`stale-${c.name.toLowerCase()}`));
-        const tooMany = !!ctx.staleHard && (kept.length > STALE_KEEP_CARDS || kept.reduce((n, c) => n + c.qty, 0) > STALE_KEEP_COPIES);
+        const tooMany = !!ctx.staleHard && (kept.length > keepCards || kept.reduce((n, c) => n + c.qty, 0) > keepCopies);
         const stale = tooMany ? all : all.filter((c) => !kept.includes(c));
         if (stale.length) {
           ctx.staleRounds = (ctx.staleRounds ?? 0) + 1;
@@ -750,7 +759,9 @@ export const TOOLS = [
           return {
             accepted: false,
             staleNote: stale.map((c) => `${c.name} (${c.qty})`),
-            howToProceed: ctx.staleHard
+            howToProceed: ownBuild
+              ? `${why} That can be right in a deck nobody has built yet, so judge each by what it does for the plan, not by who plays it. Keep up to ${keepCards} that do a job the plan needs better than any played card: resubmit with cardNoteResponses using id 'stale-<card name>' saying which job. Replace the rest with a card that does the same job, and keep the plan.${tooMany ? ` You kept ${kept.length}: keep at most ${keepCards}.` : ""}`
+              : ctx.staleHard
               ? `${why} Most cards like these are wrong: real decks play at most one. Replace each with ${find}. You may keep one of them, up to ${STALE_KEEP_COPIES} copies, if it truly earns its slot: resubmit with cardNoteResponses using id 'stale-<card name>' saying why.${tooMany ? ` You kept ${kept.length} (${kept.reduce((n, c) => n + c.qty, 0)} copies): keep at most one.` : ""}`
               : `${why} Replace each with ${find}, or resubmit with cardNoteResponses using id 'stale-<card name>' saying why it stays.`,
           };
@@ -807,6 +818,7 @@ export const TOOLS = [
         donor: input.donor ?? null,
         warnings: result.warnings.map((w) => w.message),
         ...(input.winLine ? { winLine: input.winLine, winTurn: input.winTurn, winLineDrawnPct } : {}),
+        ...(ownBuild ? { ownBuild } : {}),
         ...(input.needs ? { needs: input.needs, cardNoteResponses: input.cardNoteResponses } : {}),
         ...(ctx.cardChecksV2 && input.label !== "stock" ? { partnerHints: partnerNotes(ctx.index, ctx.data, key, input.main, ctx.request) } : {}),
       };

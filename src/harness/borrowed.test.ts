@@ -8,7 +8,7 @@ import { runTool, type ToolContext } from "./tools";
 const card = (name: string, typeLine = "Artifact"): Card => ({
   oracleId: name, name, manaCost: "{2}", cmc: 2, typeLine, text: "", colors: [], identity: [], keywords: [], legal: { premodern: "legal" }, tags: [], released: "1999-01-01",
 });
-const index = new CardIndex({ cards: [card("New Engine"), card("Old Lock"), card("Island", "Basic Land — Island")], tags: [] });
+const index = new CardIndex({ cards: [card("New Engine"), card("New Two"), card("New Three"), card("Old Lock"), card("Island", "Basic Land — Island")], tags: [] });
 const dataAt = (rate: number) =>
   ({
     copyRate: () => ({ rate, closest: { strategy: "Old Prison", event: "League", date: "2026-10-01" } }),
@@ -16,6 +16,9 @@ const dataAt = (rate: number) =>
     meta: () => [], archetype: () => null, cardPlayRate: () => null,
   }) as unknown as DataSource;
 const main = [{ qty: 4, name: "New Engine" }, { qty: 4, name: "Old Lock" }, { qty: 52, name: "Island" }];
+/** Enough recent lists for the unplayed-card check; "New Engine" is played by none of them, "Old Lock" by all. */
+const unplayed = (rate: number) =>
+  ({ ...dataAt(rate), recentLists: () => Array.from({ length: 60 }, () => ({ strategy: "Old Prison", date: "2026-10-01", main: [{ qty: 4, name: "Old Lock" }] })) }) as unknown as DataSource;
 const line = (...cards: string[]) => cards.map((c) => ({ card: c, does: "wins the game" }));
 
 describe("borrowedDeck (v29)", () => {
@@ -36,5 +39,31 @@ describe("borrowedDeck (v29)", () => {
     expect(submit(on).borrowedNote).toContain("48 of 60");
     expect(submit(on).accepted).toBe(true);
     expect(submit(ctx({})).accepted).toBe(true);
+  });
+});
+
+describe("own builds (v30)", () => {
+  it("asks only about a card no recent list in the format plays", () => {
+    // Another strategy plays New Engine in dataAt's lists, but those are too few to call anything unplayed.
+    expect(borrowedDeck(index, dataAt(0.8), "premodern", main, line("New Engine"), "", true)).toBeNull();
+    expect(borrowedDeck(index, unplayed(0.8), "premodern", main, line("New Engine"), "", true)).toMatchObject({ newCards: ["New Engine"] });
+  });
+
+  const three = [{ qty: 4, name: "New Engine" }, { qty: 4, name: "New Two" }, { qty: 4, name: "New Three" }, { qty: 48, name: "Island" }];
+  const answers = ["New Engine", "New Two", "New Three"].map((n) => ({ id: `stale-${n}`, response: "does a job the plan needs" }));
+  const submit = (c: ToolContext) => JSON.parse(runTool("submit_deck", { format: "Premodern", main: three, label: "brew", winLine: line("New Engine"), cardNoteResponses: answers }, c).content);
+  const ctx = (rate: number, over: Partial<ToolContext>): ToolContext => ({ index, data: unplayed(rate), seen: new Set(["new engine", "new two", "new three"]), submitted: null, request: "a deck", staleCheck: true, staleHard: true, ...over });
+
+  it("lets a deck that left the old list keep three unplayed cards with reasons, and marks it for the revision", () => {
+    const c = ctx(0.4, { ownBuildCheck: true, borrowedRounds: 1 });
+    expect(submit(c).accepted).toBe(true);
+    expect(c.submitted?.ownBuild).toBe(true);
+    expect(submit(ctx(0.4, { ownBuildCheck: true, ownBuild: true })).accepted).toBe(true);
+  });
+
+  it("keeps the limit of one for every other deck", () => {
+    expect(submit(ctx(0.4, { ownBuildCheck: true })).accepted).toBe(false); // never asked
+    expect(submit(ctx(0.8, { ownBuildCheck: true, borrowedRounds: 1 })).accepted).toBe(false); // still the old deck
+    expect(submit(ctx(0.4, { borrowedRounds: 1 })).accepted).toBe(false); // v29
   });
 });

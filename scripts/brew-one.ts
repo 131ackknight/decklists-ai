@@ -1,7 +1,7 @@
 /**
  * Brew one deck for a prompt, with today's 90-day data (like round 4's fresh track). (2026-11-08)
  *
- *   pnpm exec tsx scripts/brew-one.ts --format Premodern --prompt "..." [--harness v13|v20|v23|...|v29] [--model claude-opus-5-5]
+ *   pnpm exec tsx scripts/brew-one.ts --format Premodern --prompt "..." [--harness v13|v20|v23|...|v30] [--model claude-opus-5-5]
  *
  * Prints the deck and the brewer's notes, saves evals/results/round4/one-<slug>-<format>-<harness>-<model>.json,
  * and records the run in evals/runs.jsonl.
@@ -11,7 +11,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { loadCardIndex } from "../src/cards/load";
 import { FileDataSource } from "../src/data/source";
 import { MODELS } from "../src/harness/models";
-import { brewV13, brewV20, brewV23, brewV24, brewV25, brewV26, brewV27, brewV28, brewV29, type BrewResult } from "../src/harness/run";
+import { brewV13, brewV20, brewV23, brewV24, brewV25, brewV26, brewV27, brewV28, brewV29, brewV30, type BrewResult } from "../src/harness/run";
 import { dataFingerprint, recordRun } from "../evals/register";
 
 try {
@@ -28,7 +28,7 @@ const modelId = arg("model", "claude-opus-5-5")!;
 const model = MODELS[modelId];
 if (!prompt || !format) throw new Error('Pass --format and --prompt "..."');
 if (!model) throw new Error(`Unknown model ${modelId}`);
-const BREWERS: Record<string, typeof brewV13> = { v13: brewV13, v20: brewV20, v23: brewV23, v24: brewV24, v25: brewV25, v26: brewV26, v27: brewV27, v28: brewV28, v29: brewV29 };
+const BREWERS: Record<string, typeof brewV13> = { v13: brewV13, v20: brewV20, v23: brewV23, v24: brewV24, v25: brewV25, v26: brewV26, v27: brewV27, v28: brewV28, v29: brewV29, v30: brewV30 };
 const brewer = BREWERS[harness];
 if (!brewer) throw new Error(`--harness ${Object.keys(BREWERS).join(", ")}`);
 

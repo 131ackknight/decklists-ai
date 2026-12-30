@@ -254,6 +254,8 @@ export async function brewV5(
     fitCheck?: boolean;
     /** Harness v29: one question when a new idea was dropped into an existing deck (borrowed.ts). */
     borrowedCheck?: boolean;
+    /** Harness v30: see ToolContext. */
+    ownBuildCheck?: boolean;
   } = { system: V5_SYSTEM_PROMPT },
 ): Promise<BrewResult> {
   const started = Date.now();
@@ -274,6 +276,7 @@ export async function brewV5(
     staleHard: variant.staleHard,
     fitCheck: variant.fitCheck,
     borrowedCheck: variant.borrowedCheck,
+    ownBuildCheck: variant.ownBuildCheck,
   };
   if (variant.maxCopyRate != null) ctx.lock = { cards: [], maxCopyRate: variant.maxCopyRate };
   const key = req.format ? getFormat(req.format)?.key : undefined;
@@ -548,6 +551,24 @@ export function brewV29(
 }
 
 /**
+ * Harness v30 (2026-12-30): v29 with two changes from its first four brews. The unplayed-card limit sent back
+ * both decks that left the old list, so such a deck may now keep up to OWN_BUILD_KEEP_CARDS with a reason
+ * each, in the revision too. And the question is asked only when the win line needs a card no recent list in
+ * the format plays, since v29's also spoke up on known decks with one new card.
+ */
+export function brewV30(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  const checks = { ...V27_CHECKS, ownBuildCheck: true };
+  const build: typeof brewV13 = (c, m, r, d, step) => brewV5(c, m, r, d, step, { system: V12_SYSTEM_PROMPT, extraTools: ["played_with"], ...checks, borrowedCheck: true });
+  return withTestGame(build, checks, client, model, req, deps, onStep);
+}
+
+/**
  * Harness v23 (2026-11-10): v13's brew, then the usual color-fixing lands swapped in for the basic lands
  * the deck plays above the format's average (lands.ts swapUsualLands). The swap is code: no model call,
  * no tool, nothing added to the prompt. Run it on the date-correct card pool, like v22 (the runner's job).
@@ -779,6 +800,7 @@ async function reviseBrew(
     cardChecksV2: true,
     cardNoteRounds: 1,
     request: req.prompt,
+    ownBuild: deck.ownBuild,
     ...checks,
   };
   for (const l of [...deck.main, ...deck.side]) ctx.seen.add(normalizeName(deps.index.getCard(l.name)?.name ?? l.name));

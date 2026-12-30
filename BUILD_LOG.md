@@ -106,6 +106,8 @@ Nine cards of the hidden deck had been missing. Over the four brews:
 - Two brews left Stasis (17 and 28), two stayed (24 and 23). **So leaving Stasis isn't the lever it looked like after v30.**
 - The 28 was the only brew that opened another prison deck after the question. One brew answered the question without a single search.
 
+**The owner on the 28 of 60 deck** (shown as v31's, not blind; Howling Mine, Black Vise, Winter Orb and Tangle Wire on Ancient Tomb mana): "I think I would? I mean I see why it built that way". A tentative yes. So from here: would the owner play it comes first, the card match second.
+
 **v32** = v31, and after the question the brewer must search three function tags and open two other strategies before it submits again (sent back at most twice). One brew's evidence, so a guess. `brew-one.ts` now saves submissions in order with the searches.
 
 ---

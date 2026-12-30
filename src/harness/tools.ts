@@ -11,6 +11,7 @@ import type { DataSource, QtyName } from "@/data/source";
 import { goldfish } from "@/sim/goldfish";
 import { synergyModelFor, synergyScore } from "@/synergy/feature-synergy";
 import { coachNotes, formatStaples, partnerNotes, PlanInput, type CoachNote, type Plan } from "@/coach/coach";
+import { borrowedDeck } from "./borrowed";
 import { fitNotes } from "./fit";
 import { STALE_HARD_ROUNDS, STALE_KEEP_COPIES, STALE_KEEP_CARDS, staleUnnamed } from "./stale";
 
@@ -54,6 +55,9 @@ export interface ToolContext {
   /** Harness v27: ask once about cards that work against their own deck (fit.ts). */
   fitCheck?: boolean;
   fitRounds?: number;
+  /** Harness v29: ask once when a new idea was dropped into an existing deck (borrowed.ts). */
+  borrowedCheck?: boolean;
+  borrowedRounds?: number;
 }
 
 export interface EnginePlan {
@@ -715,6 +719,18 @@ export const TOOLS = [
               };
             }
           }
+        }
+      }
+      // Harness v29: a new idea inside an existing deck. Before the card-level checks: it can change most of the deck.
+      if (ctx.borrowedCheck && input.label !== "stock" && (ctx.borrowedRounds ?? 0) < 1) {
+        const b = borrowedDeck(ctx.index, ctx.data, key, input.main, input.winLine ?? [], ctx.request ?? "");
+        if (b) {
+          ctx.borrowedRounds = (ctx.borrowedRounds ?? 0) + 1;
+          return {
+            accepted: false,
+            borrowedNote: `${b.shared} of ${b.size} cards are the ${b.strategy} list from ${b.date}, and no recent ${b.strategy} list plays ${b.newCards.join(" or ")}. That deck was proven at a different plan; its other cards were never chosen for yours.`,
+            howToProceed: `Build a second version of the same plan that is not a ${b.strategy} deck. Start from the win line and pick every other card, the lands included, for what the line needs: how to land it early, how to keep the opponent from getting out of it, how to finish. Search by function for each job. Then compare the two on the player's request alone, not on which has results, and submit the better one. If that is the ${b.strategy} version, use shellReason to say what the second version was and why it is worse.`,
+          };
         }
       }
       // Harness v25: spells no recent list in the format plays, not new, and not asked for: replace or justify, once.

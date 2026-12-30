@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { CardIndex } from "@/cards/card-index";
+import type { Card } from "@/cards/types";
+import type { DataSource } from "@/data/source";
+import { borrowedDeck } from "./borrowed";
+import { runTool, type ToolContext } from "./tools";
+
+const card = (name: string, typeLine = "Artifact"): Card => ({
+  oracleId: name, name, manaCost: "{2}", cmc: 2, typeLine, text: "", colors: [], identity: [], keywords: [], legal: { premodern: "legal" }, tags: [], released: "1999-01-01",
+});
+const index = new CardIndex({ cards: [card("New Engine"), card("Old Lock"), card("Island", "Basic Land — Island")], tags: [] });
+const dataAt = (rate: number) =>
+  ({
+    copyRate: () => ({ rate, closest: { strategy: "Old Prison", event: "League", date: "2026-10-01" } }),
+    recentLists: () => [{ strategy: "Old Prison", main: [{ qty: 4, name: "Old Lock" }] }, { strategy: "Other", main: [{ qty: 4, name: "New Engine" }] }],
+    meta: () => [], archetype: () => null, cardPlayRate: () => null,
+  }) as unknown as DataSource;
+const main = [{ qty: 4, name: "New Engine" }, { qty: 4, name: "Old Lock" }, { qty: 52, name: "Island" }];
+const line = (...cards: string[]) => cards.map((c) => ({ card: c, does: "wins the game" }));
+
+describe("borrowedDeck (v29)", () => {
+  it("speaks when a near copy's win line needs a card that strategy never plays", () => {
+    expect(borrowedDeck(index, dataAt(0.8), "premodern", main, line("New Engine", "Old Lock"), "a new prison deck")).toMatchObject({ strategy: "Old Prison", shared: 48, newCards: ["New Engine"] });
+  });
+
+  it("stays quiet when the deck is its own, the plan is the old deck's, or the player asked for that deck", () => {
+    expect(borrowedDeck(index, dataAt(0.6), "premodern", main, line("New Engine"), "")).toBeNull();
+    expect(borrowedDeck(index, dataAt(0.8), "premodern", main, line("Old Lock"), "")).toBeNull();
+    expect(borrowedDeck(index, dataAt(0.8), "premodern", main, line("New Engine"), "Old Prison with a twist")).toBeNull();
+  });
+
+  it("is asked once in submit_deck, and only when the harness turns it on", () => {
+    const ctx = (over: Partial<ToolContext>): ToolContext => ({ index, data: dataAt(0.8), seen: new Set(["new engine", "old lock"]), submitted: null, request: "a deck", ...over });
+    const submit = (c: ToolContext) => JSON.parse(runTool("submit_deck", { format: "Premodern", main, label: "brew", winLine: line("New Engine") }, c).content);
+    const on = ctx({ borrowedCheck: true });
+    expect(submit(on).borrowedNote).toContain("48 of 60");
+    expect(submit(on).accepted).toBe(true);
+    expect(submit(ctx({})).accepted).toBe(true);
+  });
+});

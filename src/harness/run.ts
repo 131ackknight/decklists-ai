@@ -148,6 +148,7 @@ export async function runStage(opts: {
               ...(body.coachNotes ?? []).map((n: { id: string; message: string }) => `coach ${n.id}: ${n.message}`),
               ...(body.cardNotes ?? []).map((n: { id: string; message: string }) => `card ${n.id}: ${n.message}`),
               ...(body.staleNote ?? []).map((n: string) => `stale: ${n}`),
+              ...(body.borrowedNote ? [`borrowed: ${body.borrowedNote}`] : []),
               ...(body.fitNotes ?? []).map((n: { id: string; message: string }) => `${n.id}: ${n.message}`),
               ...(body.stapleNote ?? []).map((n: string) => `staple: ${n}`),
             ];
@@ -251,6 +252,8 @@ export async function brewV5(
     staleHard?: boolean;
     /** Harness v27: one question about cards that work against their own deck (fit.ts). */
     fitCheck?: boolean;
+    /** Harness v29: one question when a new idea was dropped into an existing deck (borrowed.ts). */
+    borrowedCheck?: boolean;
   } = { system: V5_SYSTEM_PROMPT },
 ): Promise<BrewResult> {
   const started = Date.now();
@@ -270,6 +273,7 @@ export async function brewV5(
     staleCheck: variant.staleCheck,
     staleHard: variant.staleHard,
     fitCheck: variant.fitCheck,
+    borrowedCheck: variant.borrowedCheck,
   };
   if (variant.maxCopyRate != null) ctx.lock = { cards: [], maxCopyRate: variant.maxCopyRate };
   const key = req.format ? getFormat(req.format)?.key : undefined;
@@ -524,6 +528,23 @@ export function brewV28(
   onStep?: (step: number, note: string) => void,
 ): Promise<BrewResult> {
   return withTestGame(brewV27, V27_CHECKS, client, model, req, deps, onStep);
+}
+
+/**
+ * Harness v29 (2026-12-30): v28, plus one question in the brew when a new idea was dropped into an existing
+ * deck (borrowed.ts). In a blind test on a deck nobody had played before, four v28 brews found its kill and
+ * all four put it in the same known prison deck, 42 to 51 of 60 cards from one list. The revision doesn't
+ * ask again: it fixes the deck the brew settled on.
+ */
+export function brewV29(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  const build: typeof brewV13 = (c, m, r, d, step) => brewV5(c, m, r, d, step, { system: V12_SYSTEM_PROMPT, extraTools: ["played_with"], ...V27_CHECKS, borrowedCheck: true });
+  return withTestGame(build, V27_CHECKS, client, model, req, deps, onStep);
 }
 
 /**

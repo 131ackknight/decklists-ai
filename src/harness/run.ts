@@ -841,7 +841,7 @@ export function brewV18(client: Anthropic, model: ModelConfig, req: BrewRequest,
 }
 
 /** A fresh revision conversation: the deck, what was found wrong with it, and the same tools and checks as the brew. */
-async function reviseBrew(
+export async function reviseBrew(
   client: Anthropic,
   model: ModelConfig,
   req: BrewRequest,

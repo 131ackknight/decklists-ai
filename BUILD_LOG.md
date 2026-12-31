@@ -87,6 +87,18 @@ Recurring theme for the post: the owner's pushback improved the work at nearly e
 
 ---
 
+## 2026-12-31 · Does feedback help at all? The rule, set before the runs
+
+The owner, on a draft, critique, revise loop: "ok do some more work on this and measure your results along the way and come back to me once we have had a step function improvement". Spending cap for the whole line of work: "100 bucks".
+
+An AI critic was tried before (v17 and v18's reviewer, v19's test game) and moved nothing. So this asks the question under it first: if the feedback were good, could the brewer use it? `scripts/feedback-test.ts` sends v22's 21 saved dev brews back to Opus 5.5 once each, three ways: "look again" with no notes; notes from an AI that sees only the deck; and notes from a coach that sees the lists players settled on but may not name a card the deck lacks. The coach has the answer key, so it is a ceiling and never ships.
+
+**Rule:** coach +5 Added or more, range above zero: feedback can carry a step change, and the work is a better critic. Under +2, or a range through zero: this line stops. In between: useful, not a step. The critic counts only for what it adds over "look again". Anything promising is confirmed on the future test, then judged blind by the owner.
+
+The owner's notes and verdicts stay out of it, by their October rule.
+
+---
+
 ## 2026-12-31 · Do the owner's Scapeshift complaints mark weak decks in general? No
 
 The three complaints check out in 4,173 recent Legacy lists: 16 of the 269 that play Veil of Summer main play four; 182 of the 192 with Malevolent Rumble also play Urza's Saga, which our deck didn't; 9 play Primeval Titan, 7 of them Cloudpost decks. So we tested the habits behind them, free, before building any check: more copies than usual, a card without its usual partner, a card from one very different kind of deck. Thresholds and the rule were committed before any deck was scored (three sets, "main" decides).

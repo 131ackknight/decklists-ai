@@ -1,6 +1,6 @@
 # Scripts
 
-69 scripts. Each line below is the first sentence of the script's own header comment, and the header says how to run it. The [build log](../BUILD_LOG.md) has the question each one was written for and what it found.
+70 scripts. Each line below is the first sentence of the script's own header comment, and the header says how to run it. The [build log](../BUILD_LOG.md) has the question each one was written for and what it found.
 
 ## Runs that call the model (paid)
 
@@ -15,6 +15,7 @@ Each needs an Anthropic API key and records itself in `evals/runs.jsonl`. `run-r
 | [gem-test.ts](gem-test.ts) | Can the AI recognize a hidden gem when it's shown one? |
 | [judge-test.ts](judge-test.ts) | Can Opus tell the right listed spells from the wrong ones when asked directly? |
 | [land-note-test.ts](land-note-test.ts) | A land note, with the AI making the swaps, tested on saved decks (2026-11-10). |
+| [feedback-test.ts](feedback-test.ts) | Does feedback make a finished brew better, and does it matter who gives it? (2026-12-31) |
 | [land-step-test.ts](land-step-test.ts) | The owner's land step, tested on saved decks (2026-11-08): "add a land step, like reads cards if it needs extra lands, and making sure the manabase makes sense." |
 | [picker-test.ts](picker-test.ts) | Can the AI pick the deck the owner would play? |
 | [playtest.ts](playtest.ts) | Text playtest (2026-10-24): does playing a deck out find what the owner found? |

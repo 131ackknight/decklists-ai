@@ -1,7 +1,7 @@
 /**
  * Does feedback make a finished brew better, and does it matter who gives it? (2026-12-31)
  *
- *   pnpm exec tsx scripts/feedback-test.ts --arm again|critic|coach [--test holdout-v2] [--from holdout-v22-claude-opus-5-5.json] [--items id,id] [--max-usd 8] [--dry]
+ *   pnpm exec tsx scripts/feedback-test.ts --arm again|critic|coach|bold|scout [--test holdout-v2] [--from holdout-v22-claude-opus-5-5.json] [--items id,id] [--max-usd 8] [--dry]
  *   pnpm exec tsx scripts/feedback-test.ts --score <result file> [...]
  *
  * Each saved brew goes back to its own model once, with the same tools and checks (reviseBrew). Only the
@@ -11,6 +11,12 @@
  *   coach   up to three notes from a call that also sees the lists players settled on. THIS IS THE ANSWER KEY:
  *           a ceiling, never something to ship. It may not name a card the deck doesn't play, so it tells
  *           the brewer what is wrong, like a good player would, and not what to copy.
+ *
+ * Round 2, after the critic only trimmed counts (+0.0) while the coach named the wrong package (+5.4):
+ *   bold    the critic, told to question the plan first: weakest package, what should do that job, what's missing
+ *   scout   bold, with the brewer's lookup tools on data from before the deck's date, told to compare first
+ * Neither sees the answer key. A round 2 arm is progress if its Added gain over "again" is 2 or more with its
+ * range above zero; the better one goes to the future test. Neither under 2 over "again" = the critic is the wall.
  *
  * RULE, written before any run (dev, 21 decks, the revised deck against the same deck before):
  *   - "coach" is a big jump if Added rises 5 or more with its 95% range above zero. Then feedback can carry
@@ -29,8 +35,8 @@ import { loadCardIndex } from "../src/cards/load";
 import { loadStandardWindows } from "../src/cards/standard";
 import { FileDataSource } from "../src/data/source";
 import { costUsd, MODELS, usageOf } from "../src/harness/models";
-import { reviseBrew } from "../src/harness/run";
-import type { SubmittedDeck } from "../src/harness/tools";
+import { reviseBrew, runStage } from "../src/harness/run";
+import type { SubmittedDeck, ToolContext } from "../src/harness/tools";
 import { dataFingerprint, recordRun } from "../evals/register";
 import { namesIn } from "../evals/names";
 import { pairedGain } from "../evals/protocol";
@@ -49,6 +55,13 @@ const arg = (name: string, fallback: string) => (process.argv.includes(`--${name
 const Notes = z.object({ notes: z.array(z.string()) });
 const NOTE_STYLE =
   "Write at most three notes, most important first, each one or two plain sentences, the way a strong player talks to a friend about their list: which card or part is wrong for this deck, and why. Skip anything that is only a matter of taste. If the deck is right as it is, return no notes.";
+const BOLD_STYLE = [
+  "Judge the plan before the cards. Work out, in this order: how this deck really wins and on what turn; which group of cards does least for that, even if each is a fine card, or belongs to some other deck's plan; what job those slots should do instead, and what kind of card does it best; and what the deck is missing that its key cards need.",
+  "Be ready to say that a whole package, a second plan or the way it finishes is wrong. The builder has already checked single cards and counts, so don't write about one copy, the land count or small swaps unless nothing bigger is wrong.",
+  "Write at most three notes, most important first, each two or three plain sentences: what is wrong, why it matters for this plan, and what should take the slots. Name replacement cards only if you are sure they exist and are legal; describing the job is fine.",
+].join(" ");
+const SCOUT_STYLE =
+  "Before you judge, look things up; every list and figure you get is from before this deck's date. See what decks with these key cards, or with the same plan, really play (played_with, archetype, reference_list), and search by what a card does for options the builder missed (find_tags, search_cards). Real lists are evidence, not a target: this is meant to be a new deck, so don't push it back into an old one. When you are done, answer with only the notes, each on its own line starting with NOTE:";
 const COACH_RULE =
   "You also see how often the players who later tuned this deck ran each card. Use it to find what matters most in the difference. You may name cards in the deck above. Never name a card that isn't in it, and don't mention these figures or that you saw other lists: describe what the deck is short of in general terms.";
 const INSTRUCTION =
@@ -105,7 +118,7 @@ async function main() {
   if (process.argv.includes("--score")) return score(process.argv.slice(process.argv.indexOf("--score") + 1));
 
   const arm = arg("arm", "");
-  if (!["again", "critic", "coach"].includes(arm)) throw new Error("--arm again|critic|coach");
+  if (!["again", "critic", "coach", "bold", "scout"].includes(arm)) throw new Error("--arm again|critic|coach|bold|scout");
   const test = testById(arg("test", "holdout-v2"));
   const from = arg("from", "holdout-v22-claude-opus-5-5.json");
   const model = MODELS[arg("model", "claude-opus-5-5")];
@@ -134,10 +147,12 @@ async function main() {
     return [
       `Format: ${it.format}. Date: ${it.before}.`,
       `The player asked: ${it.prompt}`,
-      `The deck:\n${deckText(d.deck!, pool)}`,
+      `The deck (every card is checked as real and legal in the format on that date):\n${deckText(d.deck!, pool)}`,
+      d.deck!.side.length ? `Sideboard: ${d.deck!.side.map((l) => `${l.qty} ${l.name}`).join(", ")}. Judge the main deck.` : "",
       d.deck!.winLine ? `Its win line: ${d.deck!.winLine.map((w) => `${w.card} (${w.does})`).join(" -> ")}` : "",
       arm === "coach" ? `${COACH_RULE}\nAverage copies in the tuned lists:\n${played(d.id).map(([k, q]) => `${q.toFixed(1)} ${nameOf(k)}`).join("\n")}` : "",
-      NOTE_STYLE,
+      arm === "bold" || arm === "scout" ? BOLD_STYLE : NOTE_STYLE,
+      arm === "scout" ? SCOUT_STYLE : "",
     ].filter(Boolean).join("\n\n");
   };
   if (process.argv.includes("--dry")) {
@@ -150,6 +165,28 @@ async function main() {
   const run = { script: "feedback-test", file: out, tests: [], harness: `feedback-${arm}`, model: model.id, tag, data: dataFingerprint() };
   const started = recordRun({ event: "started", ...run, items: saved.length });
   const save = () => writeFileSync(out, JSON.stringify({ ranAt: new Date().toISOString(), arm, test: test.id, from, model: model.id, criticModel: criticModel.id, complete: rows.length === saved.length, results: rows }, null, 1));
+  const CRITIC = "You are a strong Magic: The Gathering player looking over a deck that someone else built.";
+  /** The notes on a deck; the cost goes on its row even when the call fails. */
+  async function writeNotes(d: Saved, pool: typeof index, deps: Pick<ToolContext, "index" | "data">, row: Row): Promise<string[]> {
+    if (arm === "scout") {
+      const ctx: ToolContext = { ...deps, seen: new Set(), submitted: null };
+      const stage = await runStage({ client, model: criticModel, system: CRITIC, userText: ask(d, pool), tools: ["played_with", "archetype", "reference_list", "find_tags", "search_cards", "card_info"], ctx, maxSteps: 15 });
+      row.costUsd += costUsd(criticModel, stage.usage);
+      const notes = [...stage.text.matchAll(/^\W*NOTE:\W*(.+)$/gm)].map((m) => m[1].trim());
+      if (stage.error || !notes.length) throw new Error(`no notes (${stage.error ?? stage.stopReason})`);
+      return notes;
+    }
+    const msg = await client.messages.parse({
+      model: criticModel.id,
+      max_tokens: 16000,
+      system: CRITIC,
+      messages: [{ role: "user", content: ask(d, pool) }],
+      output_config: { effort: "high", format: zodOutputFormat(Notes) },
+    });
+    row.costUsd += costUsd(criticModel, usageOf(criticModel, msg.usage));
+    if (!msg.parsed_output) throw new Error(`no notes (${msg.stop_reason})`);
+    return msg.parsed_output.notes;
+  }
   let next = 0;
   async function worker() {
     for (let i = next++; i < todo.length && spent < maxUsd; i = next++) {
@@ -160,19 +197,11 @@ async function main() {
       const row: Row = { id: d.id, before: d.deck!.main, after: d.deck!.main, revised: false, notes: [], dropped: [], costUsd: 0 };
       try {
         if (arm !== "again") {
-          const msg = await client.messages.parse({
-            model: criticModel.id,
-            max_tokens: 16000,
-            system: "You are a strong Magic: The Gathering player looking over a deck that someone else built.",
-            messages: [{ role: "user", content: ask(d, pool) }],
-            output_config: { effort: "high", format: zodOutputFormat(Notes) },
-          });
-          row.costUsd += costUsd(criticModel, usageOf(criticModel, msg.usage));
-          if (!msg.parsed_output) throw new Error(`no notes (${msg.stop_reason})`);
+          const notes = await writeNotes(d, pool, deps, row);
           // The coach must not hand over the answer: a note naming a tuned list's card that the deck lacks is dropped.
           const mine = new Set([...toCounts(index, d.deck!.main).keys(), ...toCounts(index, d.deck!.side).keys()]);
           const secret = arm === "coach" ? [...new Set(settledOf(d.id).flatMap((l) => [...l.keys()]))].filter((k) => !mine.has(k) && !/\bBasic\b/.test(index.getCard(k)?.typeLine ?? "")).map(nameOf) : [];
-          for (const n of msg.parsed_output.notes.slice(0, 3)) (namesIn(n, secret).length ? row.dropped : row.notes).push(n);
+          for (const n of notes.slice(0, 3)) (namesIn(n, secret).length ? row.dropped : row.notes).push(n);
         }
         if (arm === "again" || row.notes.length) {
           const findings = arm === "again" ? "Look over the deck again." : `A strong player looked it over and said:\n${row.notes.map((n, j) => `${j + 1}. ${n}`).join("\n")}`;

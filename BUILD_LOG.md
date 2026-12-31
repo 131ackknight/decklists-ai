@@ -87,6 +87,24 @@ Recurring theme for the post: the owner's pushback improved the work at nearly e
 
 ---
 
+## 2026-12-31 · Do the owner's Scapeshift complaints mark weak decks in general? No
+
+The three complaints check out in 4,173 recent Legacy lists: 16 of the 269 that play Veil of Summer main play four; 182 of the 192 with Malevolent Rumble also play Urza's Saga, which our deck didn't; 9 play Primeval Titan, 7 of them Cloudpost decks. So we tested the habits behind them, free, before building any check: more copies than usual, a card without its usual partner, a card from one very different kind of deck. Thresholds and the rule were committed before any deck was scored (three sets, "main" decides).
+
+| Flagged cards a deck, "main" | Average |
+| --- | --- |
+| Owner said yes (43 blind panel decks) | 3.93 |
+| Owner said no (25) | 3.20 |
+| Our panel decks, prompt cards counted | 3.72 |
+| 300 real lists | 2.74 |
+
+- **Fails both parts of the rule.** "No" decks don't carry more flags (p 0.17), and ours carry 1.36 times the real lists' (1.5 was needed). The loose and strict sets fail the first part too.
+- Not built. 25 "no" decks can't rule out a small effect, but 85% of real lists get at least one flag, so the check would send back good cards.
+- **The notes were right about those cards; the pattern behind them doesn't carry over to other decks.** The same lesson as before: a player's note about one deck helps that deck.
+- `scripts/habit-check.ts` is committed only on the owner's Mac (d38d0db), not on this branch. $0.
+
+---
+
 ## 2026-12-31 · Fable 5.2 against Opus 5.6, both at high: 2 to 2
 
 The owner: "Run the seven Fable 5.2 and Opus 5.6 brews, up to $50". The same four panel prompts, v26, both models at effort high. Opus's Scapeshift deck came from the round below. All eight decks legal, no errors, **$7.37**. Judged blind in pairs; a coin flip per pair happened to make Opus deck A every time.

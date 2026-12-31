@@ -129,11 +129,11 @@ export async function runStage(opts: {
         break;
       }
       const uses = message.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
-      if (uses.length === 0) break;
       if (message.stop_reason === "max_tokens") {
-        error = "A tool call was cut off at max_tokens.";
+        error = uses.length ? "A tool call was cut off at max_tokens." : "An answer ran out of room (max_tokens) before calling a tool.";
         break;
       }
+      if (uses.length === 0) break;
 
       messages.push({ role: "assistant", content: message.content });
       const results: Anthropic.ToolResultBlockParam[] = uses.map((u) => {

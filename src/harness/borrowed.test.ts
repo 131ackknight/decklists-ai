@@ -3,7 +3,9 @@ import { CardIndex } from "@/cards/card-index";
 import type { Card } from "@/cards/types";
 import type { DataSource } from "@/data/source";
 import { borrowedDeck } from "./borrowed";
-import { returnedNames } from "./run";
+import type Anthropic from "@anthropic-ai/sdk";
+import { MODELS } from "./models";
+import { brewV26, returnedNames } from "./run";
 import { runTool, type ToolContext } from "./tools";
 
 const card = (name: string, typeLine = "Artifact"): Card => ({
@@ -96,5 +98,15 @@ describe("returnedNames", () => {
     expect(returnedNames(JSON.stringify({ cards: [{ name: "A" }, { name: "A" }, { name: "B", found: false }] }))).toEqual(["A"]);
     expect(returnedNames(JSON.stringify([{ tag: "removal", description: "x" }]))).toEqual(["removal"]);
     expect(returnedNames("not json")).toEqual([]);
+  });
+});
+
+describe("an answer that runs out of room", () => {
+  it("is recorded as an error even when it never called a tool", async () => {
+    const message = { stop_reason: "max_tokens", content: [], usage: { input_tokens: 1, output_tokens: 1 } };
+    const client = { messages: { stream: () => ({ finalMessage: async () => message }) } } as unknown as Anthropic;
+    const r = await brewV26(client, MODELS["claude-opus-5-6"], { prompt: "a deck", format: "Premodern" }, { index, data: { ...unplayed(0.4), hasFormat: () => false } as unknown as DataSource });
+    expect(r.deck).toBeNull();
+    expect(r.error).toContain("max_tokens");
   });
 });

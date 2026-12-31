@@ -101,7 +101,7 @@ Same 21 decks, no failures, **$15.54** ($31.05 of the owner's $100 spent).
 - **Neither meets the rule, so no future test.** With the critics tried so far, the critic is the wall.
 - **Seeing the problem is the smaller half.** A bit over half of both critics' notes hit the same package or missing job as the coach's (one reader, after seeing the scores). What they put in instead mostly misses. On Boros Dwarves both critics saw what the coach saw, and the decks still got worse, because the Equipment they picked was the wrong Equipment.
 - Lookups nearly doubled the share of right additions (8.7% to 16.0%). Leak check on scout's conversations: clean.
-- **Before another critic, check the yardstick (free):** would the owner rather play the coached deck than the deck before it? Nine pairs, every dev deck outside Standard and Pioneer, judged blind. Set now, ties left out: 7 or more for the coached deck and the score is worth chasing; 5 or fewer and it isn't, and the critics may be better than they look here.
+- **Before another critic, check the yardstick (free):** would the owner rather play the coached deck than the deck before it? Every dev deck outside Standard and Pioneer, judged blind: nine, less Persist, where only 4 cards changed, so eight pairs. Set before the owner saw them, ties left out: 7 or 8 for the coached deck and the score is worth chasing, 6 is a lean, 5 or fewer and it isn't shown to match the owner's taste, and the critics may be better than they look here.
 
 ---
 

@@ -87,6 +87,23 @@ Recurring theme for the post: the owner's pushback improved the work at nearly e
 
 ---
 
+## 2027-01-01 · The taste check: 2 to 2, so the score isn't the target
+
+The owner judged the eight pairs (the AI's first deck against the coached one) by tapping on the page. They skipped four: both Modern pairs and both Pauper pairs.
+
+| Pair | Coached deck's gain in Added | The owner picked |
+| --- | --- | --- |
+| Premodern Living Death | +7 | coached |
+| Legacy Creative Technique | +10 | **first deck** |
+| Legacy Phoenix | +12 | **first deck** |
+| Vintage Sewer-veillance Cam | +4 | coached |
+
+- **By the rule, the score isn't shown to match the owner's taste.** Four answers can't show it doesn't, either, but the two biggest gains among them were the two the owner turned down. So a step on Added is no longer the goal; the owner's picks are.
+- **The tap page changes what is affordable:** eight pairs took under three minutes. A panel of 17 pairs in the formats the owner plays is now a practical yardstick.
+- **Next (inside the $100):** fresh v26 brews of the owner's 17 Premodern and Legacy prompts, and the same decks after one round with scout, the critic that looks things up. Blind pairs. **Set now:** scout wins if it takes enough of the picks made (ties and skips left out) for a one-sided sign test under 0.05: 13 of 17, 12 of 15, 10 of 12. Otherwise it isn't the step.
+
+---
+
 ## 2026-12-31 · Round 2: a bolder critic is worse, looking things up helps a little, neither is enough
 
 Same 21 decks, no failures, **$15.54** ($31.05 of the owner's $100 spent).

@@ -18,6 +18,9 @@
  * Neither sees the answer key. A round 2 arm is progress if its Added gain over "again" is 2 or more with its
  * range above zero; the better one goes to the future test. Neither under 2 over "again" = the critic is the wall.
  *
+ * --taste (2027-01-01): the owner's own prompts, for a blind verdict instead of a score. Takes v26 brews made
+ * today (--from), uses today's card pool and lists, and holds the revision to v26's submit checks.
+ *
  * RULE, written before any run (dev, 21 decks, the revised deck against the same deck before):
  *   - "coach" is a big jump if Added rises 5 or more with its 95% range above zero. Then feedback can carry
  *     the brewer, and the work is a critic that gets closer to the coach.
@@ -68,7 +71,7 @@ const INSTRUCTION =
   "Think about what the deck needs to win, then make the changes that help most: swap cards, change numbers or fix the mana. Follow a note where it is right, and keep a card and say why where it isn't. Look up any new card with card_info. Then resubmit the whole deck with submit_deck (same rules: winLine, winTurn, needs, exactly 60). Final answer: what you changed and why, in a few lines.";
 
 interface Saved { id: string; deck: SubmittedDeck | null }
-interface Row { id: string; before: Line[]; after: Line[]; revised: boolean; notes: string[]; dropped: string[]; costUsd: number; error?: string | null }
+interface Row { id: string; before: Line[]; after: Line[]; revised: boolean; notes: string[]; dropped: string[]; costUsd: number; error?: string | null; side?: Line[]; winLine?: SubmittedDeck["winLine"]; why?: string }
 
 async function main() {
   const index = loadCardIndex();
@@ -119,7 +122,9 @@ async function main() {
 
   const arm = arg("arm", "");
   if (!["again", "critic", "coach", "bold", "scout"].includes(arm)) throw new Error("--arm again|critic|coach|bold|scout");
-  const test = testById(arg("test", "holdout-v2"));
+  const taste = process.argv.includes("--taste");
+  if (taste && arm === "coach") throw new Error("no answer key exists for the owner's prompts");
+  const test = taste ? null : testById(arg("test", "holdout-v2"));
   const from = arg("from", "holdout-v22-claude-opus-5-5.json");
   const model = MODELS[arg("model", "claude-opus-5-5")];
   const criticModel = MODELS[arg("critic-model", model.id)];
@@ -127,12 +132,13 @@ async function main() {
   const only = arg("items", "").split(",").filter(Boolean);
   const tag = arg("tag", "");
   const out = `${DIR}feedback-${arm}-${from.replace(/\.json$/, "")}${tag ? `-${tag}` : ""}.json`;
-  const saved = (JSON.parse(readFileSync(DIR + from, "utf8")).results as Saved[]).filter((r) => r?.deck && test.items.includes(r.id) && (!only.length || only.includes(r.id)));
+  const saved = (JSON.parse(readFileSync(DIR + from, "utf8")).results as Saved[]).filter((r) => r?.deck && (!test || test.items.includes(r.id)) && (!only.length || only.includes(r.id)));
   const rows: Row[] = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")).results : [];
   const todo = saved.filter((d) => !rows.some((r) => r.id === d.id));
   console.log(`${arm}: ${todo.length} of ${saved.length} decks to do, ${model.id}${arm === "again" ? "" : `, notes by ${criticModel.id}`}, cap $${maxUsd} -> ${out}`);
 
   const history = await FileDataSource.load("data/reference-lists-all.jsonl", index);
+  const today = taste ? await FileDataSource.load("data/reference-lists.jsonl", index) : null;
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY ?? "dry" });
   const deckText = (d: SubmittedDeck, cards: typeof index) =>
     d.main.map((l) => { const c = cards.getCard(l.name) ?? index.getCard(l.name); return c ? `${l.qty} ${c.name} | ${c.manaCost} ${c.typeLine}: ${c.text}` : `${l.qty} ${l.name}`; }).join("\n");
@@ -145,7 +151,7 @@ async function main() {
   const ask = (d: Saved, pool: typeof index) => {
     const it = all.get(d.id)!;
     return [
-      `Format: ${it.format}. Date: ${it.before}.`,
+      `Format: ${it.format}.${it.before ? ` Date: ${it.before}.` : ""}`,
       `The player asked: ${it.prompt}`,
       `The deck (every card is checked as real and legal in the format on that date):\n${deckText(d.deck!, pool)}`,
       d.deck!.side.length ? `Sideboard: ${d.deck!.side.map((l) => `${l.qty} ${l.name}`).join(", ")}. Judge the main deck.` : "",
@@ -156,7 +162,7 @@ async function main() {
     ].filter(Boolean).join("\n\n");
   };
   if (process.argv.includes("--dry")) {
-    for (const d of saved) console.log(`${d.id.padEnd(36)} ${settledOf(d.id).length} settled lists, ${played(d.id).length} cards in the key`);
+    for (const d of saved) console.log(taste ? d.id : `${d.id.padEnd(36)} ${settledOf(d.id).length} settled lists, ${played(d.id).length} cards in the key`);
     if (arm !== "again" && saved[0]) console.log(`\n${ask(saved[0], index)}`);
     return;
   }
@@ -164,7 +170,7 @@ async function main() {
   let spent = rows.reduce((n, r) => n + r.costUsd, 0);
   const run = { script: "feedback-test", file: out, tests: [], harness: `feedback-${arm}`, model: model.id, tag, data: dataFingerprint() };
   const started = recordRun({ event: "started", ...run, items: saved.length });
-  const save = () => writeFileSync(out, JSON.stringify({ ranAt: new Date().toISOString(), arm, test: test.id, from, model: model.id, criticModel: criticModel.id, complete: rows.length === saved.length, results: rows }, null, 1));
+  const save = () => writeFileSync(out, JSON.stringify({ ranAt: new Date().toISOString(), arm, test: test?.id ?? "taste", from, model: model.id, criticModel: criticModel.id, complete: rows.length === saved.length, results: rows }, null, 1));
   const CRITIC = "You are a strong Magic: The Gathering player looking over a deck that someone else built.";
   /** The notes on a deck; the cost goes on its row even when the call fails. */
   async function writeNotes(d: Saved, pool: typeof index, deps: Pick<ToolContext, "index" | "data">, row: Row): Promise<string[]> {
@@ -192,8 +198,9 @@ async function main() {
     for (let i = next++; i < todo.length && spent < maxUsd; i = next++) {
       const d = todo[i];
       const it = all.get(d.id)!;
-      const pool = index.asOf(it.before!, history.cardsPlayedThrough(it.before!), loadStandardWindows());
-      const deps = { index: pool, data: history.cut(it.before!, pool, (l) => isNearCopy(index, it, l.main)) };
+      if (!today && !it.before) throw new Error(`${it.id} has no date: use --taste`);
+      const pool = today ? index : index.asOf(it.before!, history.cardsPlayedThrough(it.before!), loadStandardWindows());
+      const deps = { index: pool, data: today ?? history.cut(it.before!, pool, (l) => isNearCopy(index, it, l.main)) };
       const row: Row = { id: d.id, before: d.deck!.main, after: d.deck!.main, revised: false, notes: [], dropped: [], costUsd: 0 };
       try {
         if (arm !== "again") {
@@ -205,10 +212,10 @@ async function main() {
         }
         if (arm === "again" || row.notes.length) {
           const findings = arm === "again" ? "Look over the deck again." : `A strong player looked it over and said:\n${row.notes.map((n, j) => `${j + 1}. ${n}`).join("\n")}`;
-          const { stage, deck } = await reviseBrew(client, model, { prompt: it.prompt, format: it.format }, deps, d.deck!, findings, INSTRUCTION, undefined, { needsMax: 16 });
+          const { stage, deck } = await reviseBrew(client, model, { prompt: it.prompt, format: it.format }, deps, d.deck!, findings, INSTRUCTION, undefined, { needsMax: 16, ...(taste ? { staleCheck: true, staleHard: true } : {}) });
           row.costUsd += costUsd(model, stage.usage);
           row.error = stage.error;
-          if (deck) [row.after, row.revised] = [deck.main, true];
+          if (deck) Object.assign(row, { after: deck.main, side: deck.side, winLine: deck.winLine, why: stage.text, revised: true });
         }
       } catch (err) {
         row.error = (err as Error).message;

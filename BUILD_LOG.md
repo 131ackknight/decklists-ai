@@ -28,10 +28,10 @@ Three things, and the third is turning out to be the most interesting.
 
 | Item | Total |
 | --- | --- |
-| Anthropic API spend | v1 baseline $0.63; v1 comparison pass 1 $18.03 (Fable $9.90, Opus $4.05, Sonnet $3.22, Haiku 4.5 $0.75, Haiku 5.5 $0.11); harness v2 smoke test $0.02; harness v2 pass 1 $15.03 (Opus $9.49, Sonnet $5.54); Old School rerun $0.51; intent stage evals $0.25; pipeline smoke test $1.40; v3 full runs $27.08 and lock-bug reruns $4.71; round 4 smoke test $0.38 and runs $31.58; brew holdout first run $13.16 (discarded, bug) and corrected run $12.81; v4 $15.76; brainstorm diagnostics $9.53; v5 round $26.72; v6 $8.36; forward test $0.74; v7 round $22.79; expert round $14; v8 and v9 on four prompts $3.29; v10 on three $1.20; forward v10 brew $0.38; post-cutoff test $7.33; expert round 2 $9.92; v11 on three $1.37; v11 post-cutoff $2.86; would-you-play round $4.80; v12 on six $2.61; round 3 $1.90; v13 post-cutoff $2.85; v14 and future test $41.28; v15 round $25.87; v16 round $17.46; reviewer checks $0.78; v17 on eight $4.80. v17 future test $19.00; gem test $1.82; v18 on eight $4.92; blind panel round 1 $18.13; picker test $0.69; taste tests $3.06; judge with evidence and goldfish $2.18; Fable and Sonnet judges $4.30; text playtest $4.07; v19 smoke test $0.77; found-deck test $3.79; blind panel round 2 $21.00; protocol-v1 baseline (v13 dev runs 2 and 3) $17.35; v19 dev run 1 $15.89; Haiku stand-in check (6 dev runs) $2.98; v14 dev runs 2 and 3 $18.66; v20 on Haiku (3 dev runs) $1.47; launch mistake (7 misnamed runs, stopped) $0.32; Haiku v13 and v20 runs 4-5 and v21 runs 1-3 $3.47; v20 Opus dev run 1 $8.70; v20 Opus dev runs 2 and 3 $17.18; judge test $0.42; Extravagant Spirit prompt (v13 and v20) $0.81; land-step test $1.16; v22 Opus run 1 on the 10 Standard dev decks $4.61; v22 Opus runs 2 and 3 $8.75; v0 (the model alone) run 1 on 45 decks $2.81 and dev runs 2 and 3 $2.87; land note test $0.41; the idea-named test so far: the model alone on 18 decks $1.09, the brewer's run stopped at a bug $7.25, one deck on v24 $0.47, the other 11 decks on v24 $5.27; the idea-named test on the future test: the model alone $0.38, v24 $2.82; Mono White Stax prompt (v13) $0.48; the site launch brew (v24, Mono-red burn) $0.32; the owner's first live brews (v24: Premodern $0.32, Modern $0.44); the v25 test brew $0.62; the v26 test brew $0.71. Total about $563.95. Plus one 17-token test call. |
+| Anthropic API spend | v1 baseline $0.63; v1 comparison pass 1 $18.03 (Fable $9.90, Opus $4.05, Sonnet $3.22, Haiku 4.5 $0.75, Haiku 5.5 $0.11); harness v2 smoke test $0.02; harness v2 pass 1 $15.03 (Opus $9.49, Sonnet $5.54); Old School rerun $0.51; intent stage evals $0.25; pipeline smoke test $1.40; v3 full runs $27.08 and lock-bug reruns $4.71; round 4 smoke test $0.38 and runs $31.58; brew holdout first run $13.16 (discarded, bug) and corrected run $12.81; v4 $15.76; brainstorm diagnostics $9.53; v5 round $26.72; v6 $8.36; forward test $0.74; v7 round $22.79; expert round $14; v8 and v9 on four prompts $3.29; v10 on three $1.20; forward v10 brew $0.38; post-cutoff test $7.33; expert round 2 $9.92; v11 on three $1.37; v11 post-cutoff $2.86; would-you-play round $4.80; v12 on six $2.61; round 3 $1.90; v13 post-cutoff $2.85; v14 and future test $41.28; v15 round $25.87; v16 round $17.46; reviewer checks $0.78; v17 on eight $4.80. v17 future test $19.00; gem test $1.82; v18 on eight $4.92; blind panel round 1 $18.13; picker test $0.69; taste tests $3.06; judge with evidence and goldfish $2.18; Fable and Sonnet judges $4.30; text playtest $4.07; v19 smoke test $0.77; found-deck test $3.79; blind panel round 2 $21.00; protocol-v1 baseline (v13 dev runs 2 and 3) $17.35; v19 dev run 1 $15.89; Haiku stand-in check (6 dev runs) $2.98; v14 dev runs 2 and 3 $18.66; v20 on Haiku (3 dev runs) $1.47; launch mistake (7 misnamed runs, stopped) $0.32; Haiku v13 and v20 runs 4-5 and v21 runs 1-3 $3.47; v20 Opus dev run 1 $8.70; v20 Opus dev runs 2 and 3 $17.18; judge test $0.42; Extravagant Spirit prompt (v13 and v20) $0.81; land-step test $1.16; v22 Opus run 1 on the 10 Standard dev decks $4.61; v22 Opus runs 2 and 3 $8.75; v0 (the model alone) run 1 on 45 decks $2.81 and dev runs 2 and 3 $2.87; land note test $0.41; the idea-named test so far: the model alone on 18 decks $1.09, the brewer's run stopped at a bug $7.25, one deck on v24 $0.47, the other 11 decks on v24 $5.27; the idea-named test on the future test: the model alone $0.38, v24 $2.82; Mono White Stax prompt (v13) $0.48; the site launch brew (v24, Mono-red burn) $0.32; the owner's first live brews (v24: Premodern $0.32, Modern $0.44); the v25 test brew $0.62; the v26 test brew $0.71; four v28 test brews $4.57; four blind v28 brews $3.69; four blind v29 brews $5.01; four blind v30 brews $5.36; four blind v31 brews $5.18; four green brews (v32, v26) $2.96; four red brews (v32, v26) $2.84; Fable max test $12.00 (maybe up to $2.80 more). Fable against Opus at high $7.37. Feedback test round 1 $15.51. Feedback test round 2 $15.54. Feedback test round 3 $16.07. Total about $660.05. Plus one 17-token test call. |
 | Real decklists analyzed | 30,102 (last 90 days, 8 formats); full history 145,131 (since 2025-07-01, merged weekly) |
 | Cards indexed | 32,870, with 4,577 function tags and 697 alternate MTGO names |
-| Automated tests | 223 passing |
+| Automated tests | 251 (235 pass on a fresh clone, 25 need the card index) |
 | Decklist Data PRs merged | 5 (#181 export, #182 baseline eval, #183 baseline on `main`, #184 model comparison, #188 sideboard junk cleanup: 34,432 lists cleaned) |
 | Plan steps done | 1, 4, 5, 6, 8; harness at v22, with v0 (the model alone) as the reference start; evals: owner's "would you play it?", the 18-deck future test and the frozen automatic tests (PROGRESS.md) |
 | Current harness | **v22** (v13 + Standard legality on the deck's date), the base since 2026-11-10 (protocol-v4): dev (holdout-v2) 43.1 / 43.6 / 41.6. Over the model alone (v0, 2026-11-10): match +8.8 on dev (3 runs each), +14.3 on the future test, +23.7 after the training cutoff (v13 on those two). Before: v13 future test 48.3% / 47.9%, v2 44.9%; blind panel v13 10 of 17, v19 13 of 17; v14, v19 and v20 dropped. **v23** (v22 + a land swap in code, 2026-11-10) is built but not the base: +0.4 lands on dev, -0.7 on six unseen future-test decks |
@@ -84,6 +84,320 @@ Recurring theme for the post: the owner's pushback improved the work at nearly e
 - Lesson to apply: any prompt or claim that names a card gets checked against the card index before it is used.
 - ~~Switch to pairwise~~: done; 36 pairs judged (v1 8 wins, v2 6, 22 ties; v2 100% faithful vs. 92%).
 - ~~Tainted Pact round 2 ratings~~: owner couldn't recall; excluded and re-judged pairwise.
+
+---
+
+## 2027-01-01 · The taste check: 2 to 2, so the score isn't the target
+
+The owner judged the eight pairs (the AI's first deck against the coached one) by tapping on the page. They skipped four: both Modern pairs and both Pauper pairs.
+
+| Pair | Coached deck's gain in Added | The owner picked |
+| --- | --- | --- |
+| Premodern Living Death | +7 | coached |
+| Legacy Creative Technique | +10 | **first deck** |
+| Legacy Phoenix | +12 | **first deck** |
+| Vintage Sewer-veillance Cam | +4 | coached |
+
+- **By the rule, the score isn't shown to match the owner's taste.** Four answers can't show it doesn't, either, but the two biggest gains among them were the two the owner turned down. So a step on Added is no longer the goal; the owner's picks are.
+- **The tap page changes what is affordable:** eight pairs took under three minutes. A panel of 17 pairs in the formats the owner plays is now a practical yardstick.
+- **Next (inside the $100):** fresh v26 brews of the owner's 17 Premodern and Legacy prompts, and the same decks after one round with scout, the critic that looks things up. Blind pairs. **Set now:** scout wins if it takes enough of the picks made (ties and skips left out) for a one-sided sign test under 0.05: 13 of 17, 12 of 15, 10 of 12. Otherwise it isn't the step.
+
+**Round 3 built, $16.07** (brews $8.45, revisions $7.62; $47.12 of the $100 spent). All 34 decks legal at 60 and 15, no failures. Scout's notes changed 13.6 main deck cards on average. Before the owner answered: the page asks "which would you play?", with A, B, both, neither or skip; both and neither count as ties for the rule, and also give each side's yes rate.
+
+---
+
+## 2026-12-31 · Round 2: a bolder critic is worse, looking things up helps a little, neither is enough
+
+Same 21 decks, no failures, **$15.54** ($31.05 of the owner's $100 spent).
+
+| | Critic | Bold | Scout (bold, with lookups) | Coach (answer key) |
+| --- | --- | --- | --- | --- |
+| Cards changed a deck | 1.9 | 9.7 | 8.8 | 18.2 |
+| Added over "look again" | +0.2 | **-2.6 (-5.9 to +0.6)** | **+1.1 (-1.1 to +3.3)** | +5.7 (+2.9 to +8.5) |
+| Added copies that tuned lists play | 12.6% | 8.7% | 16.0% | 35.0% |
+| Cut copies that tuned lists play (lower is better) | 16.3% | 30.3% | 24.9% | 4.5% |
+
+- **Neither meets the rule, so no future test.** With the critics tried so far, the critic is the wall.
+- **Seeing the problem is the smaller half.** A bit over half of both critics' notes hit the same package or missing job as the coach's (one reader, after seeing the scores). What they put in instead mostly misses. On Boros Dwarves both critics saw what the coach saw, and the decks still got worse, because the Equipment they picked was the wrong Equipment.
+- Lookups nearly doubled the share of right additions (8.7% to 16.0%). Leak check on scout's conversations: clean.
+- **Before another critic, check the yardstick (free):** would the owner rather play the coached deck than the deck before it? Every dev deck outside Standard and Pioneer, judged blind: nine, less Persist, where only 4 cards changed, so eight pairs. Set before the owner saw them, ties left out: 7 or 8 for the coached deck and the score is worth chasing, 6 is a lean, 5 or fewer and it isn't shown to match the owner's taste, and the critics may be better than they look here.
+
+---
+
+## 2026-12-31 · Feedback helps if it's good: coach +5.4, the AI's own critic +0.0
+
+`scripts/feedback-test.ts`, 21 dev decks an arm, Opus 5.5, no failures, **$15.51** ($84.49 left of the owner's $100).
+
+| | Look again | Critic | Coach (has the answer key) |
+| --- | --- | --- | --- |
+| Cards changed a deck | 2.9 | 1.9 | 18.2 |
+| **Added** | -0.2 (-1.0 to +0.5) | +0.0 (-0.7 to +0.7) | **+5.4 (+2.7 to +8.1)** |
+| Match % | -0.3 | -0.0 | +9.6 (+6.1 to +13.1) |
+
+- **By the rule set before the run, feedback can carry a step change:** the coach raised 18 of 21 decks, without naming a card they lacked. It is a ceiling, since it has the answer key, and some of its notes come close to describing the hidden card.
+- **The AI's own critic is the wall.** It accepts the plan and trims counts ("play the fourth Craterhoof"); the coach says which whole package is wrong and what job should replace it.
+- Faults found: the note writers never saw the sideboard, and called legal cards banned. Both prompts now say so.
+- **Round 2, before running:** two critics without the key. "bold" must question the plan first; "scout" does the same after looking up real decks from before the deck's date. Progress = +2 Added or more over "look again" with a range above zero; the better one goes to the future test.
+
+---
+
+## 2026-12-31 · Does feedback help at all? The rule, set before the runs
+
+The owner, on a draft, critique, revise loop: "ok do some more work on this and measure your results along the way and come back to me once we have had a step function improvement". Spending cap for the whole line of work: "100 bucks".
+
+An AI critic was tried before (v17 and v18's reviewer, v19's test game) and moved nothing. So this asks the question under it first: if the feedback were good, could the brewer use it? `scripts/feedback-test.ts` sends v22's 21 saved dev brews back to Opus 5.5 once each, three ways: "look again" with no notes; notes from an AI that sees only the deck; and notes from a coach that sees the lists players settled on but may not name a card the deck lacks. The coach has the answer key, so it is a ceiling and never ships.
+
+**Rule:** coach +5 Added or more, range above zero: feedback can carry a step change, and the work is a better critic. Under +2, or a range through zero: this line stops. In between: useful, not a step. The critic counts only for what it adds over "look again". Anything promising is confirmed on the future test, then judged blind by the owner.
+
+The owner's notes and verdicts stay out of it, by their October rule.
+
+---
+
+## 2026-12-31 · Do the owner's Scapeshift complaints mark weak decks in general? No
+
+The three complaints check out in 4,173 recent Legacy lists: 16 of the 269 that play Veil of Summer main play four; 182 of the 192 with Malevolent Rumble also play Urza's Saga, which our deck didn't; 9 play Primeval Titan, 7 of them Cloudpost decks. So we tested the habits behind them, free, before building any check: more copies than usual, a card without its usual partner, a card from one very different kind of deck. Thresholds and the rule were committed before any deck was scored (three sets, "main" decides).
+
+| Flagged cards a deck, "main" | Average |
+| --- | --- |
+| Owner said yes (43 blind panel decks) | 3.93 |
+| Owner said no (25) | 3.20 |
+| Our panel decks, prompt cards counted | 3.72 |
+| 300 real lists | 2.74 |
+
+- **Fails both parts of the rule.** "No" decks don't carry more flags (p 0.17), and ours carry 1.36 times the real lists' (1.5 was needed). The loose and strict sets fail the first part too.
+- Not built. 25 "no" decks can't rule out a small effect, but 85% of real lists get at least one flag, so the check would send back good cards.
+- **The notes were right about those cards; the pattern behind them doesn't carry over to other decks.** The same lesson as before: a player's note about one deck helps that deck.
+- `scripts/habit-check.ts` is committed only on the owner's Mac (d38d0db), not on this branch. $0.
+
+---
+
+## 2026-12-31 · Fable 5.2 against Opus 5.6, both at high: 2 to 2
+
+The owner: "Run the seven Fable 5.2 and Opus 5.6 brews, up to $50". The same four panel prompts, v26, both models at effort high. Opus's Scapeshift deck came from the round below. All eight decks legal, no errors, **$7.37**. Judged blind in pairs; a coin flip per pair happened to make Opus deck A every time.
+
+| Prompt | The owner picked | Made by | Opus cost | Fable cost |
+| --- | --- | --- | --- | --- |
+| Phyrexian Processor | A | Opus 5.6 | $0.76 | $1.01 |
+| Scapeshift and Valakut | A, "both had issues" | Opus 5.6 | $0.85 | $1.75 |
+| Volrath's Shapeshifter and Phage | B | Fable 5.2 | $0.67 | $0.99 |
+| Auriok Salvagers and Lion's Eye Diamond | B | Fable 5.2 | $0.70 | $1.49 |
+
+The owner on Scapeshift: "Both had issues. 4 veil inone, and in 2a maelvolent rumble feels a little off? Primeval titlan is probably too slow". Four Veil of Summer and Primeval Titan were Fable's deck, Malevolent Rumble was Opus's.
+
+- **No sign that the stronger model brews better.** Fable costs about 1.8 times as much ($1.31 a deck against $0.74). Four pairs can't rule out a small difference.
+- Average overlap with the closest known list is 58% for both, so neither is more original.
+- These are picks between two decks, not "would you play it?" answers, so they don't compare with the panel's yes rate.
+- So neither more checks (v27 to v32) nor a stronger model moved the owner's verdict.
+
+---
+
+## 2026-12-31 · Fable 5.2 at max effort: two tries, no deck
+
+The owner: "Approved to spend the money on the eval. up to 20", then "we have plenty of budget here". Plan: four panel prompts that got one yes in four before, v26, Fable 5.2 at effort max against Opus 5.6 at high, judged blind. It stopped after three brews.
+
+| Brew | Result | Cost | Output tokens |
+| --- | --- | --- | --- |
+| Phyrexian Processor, Fable max | cut off by my $4 budget after checking a full list | $4.13 | 61,034 |
+| Scapeshift, Fable max | lost its connection, was resumed, then used all 64,000 tokens of one answer on thinking | $7.03 | 110,179 |
+| Scapeshift, Opus 5.6 high | a deck | $0.85 | 21,854 |
+
+- **No answer to the question.** There is no pair to judge. It says nothing about how good Fable's decks are.
+- **Max effort isn't practical in this brewer:** 5 to 8 times an Opus brew without finishing. My estimate of $1 to $2.50 a brew was a guess, and wrong.
+- $12.00 confirmed; the answer lost with the connection may have cost up to $2.80 more.
+- Fixed: an answer that ran out of room without calling a tool ended the run with no error recorded.
+- Not tried: Fable 5.2 at high, the setting every other version here has used.
+
+---
+
+## 2026-12-30 · Stepping back: what a good brewer has that this one doesn't
+
+The owner, on being offered three decks per idea: **"its about trying to see if we can get an AI to be a really good brewer"**. So the single deck has to get better, not the choice.
+
+What the record says: the brewer sees the right cards and passes on them; an AI judge picks the real deck over our brew 53% of the time; inventors' lists have been through real games and ours haven't. That pointed at practice games, in Forge or played by Claude, checked first against the owner's 68 blind panel verdicts. **The owner: "Neither".** Forge was also turned down on 2026-10-24. Closed.
+
+What is left untried is on the thinking side: the brewer has only ever run at effort "high". Fable 5.2 and the two higher levels have never been run (listed as open on 2026-11-11). It is a long shot: Fable 5.1 lost to Opus 5.5 twice here. Built, not run: `brew-one.ts --effort xhigh|max` and Fable 5.2 in the model list. The default stays "high".
+
+---
+
+## 2026-12-30 · A third hidden deck, judged blind: the owner picks a v26 deck
+
+Hidden deck: a 5-0 red Premodern artifact deck from 2026-12-26, closest list in the brewer's data 32 of 60 (Sligh). No list in the full history plays Atog, so there was no finished deck to copy. Prompt: "Red Premodern deck built around Atog and Goblin Welder that uses cheap artifacts for fast damage". Opus 5.6, each version twice, $2.84. The owner saw four shuffled main decks with no versions or scores, was told any number was fine, and answered **"Deck 1"**.
+
+| Shown as | Version | Match with the hidden deck | Closest list | Cost | Owner would play |
+| --- | --- | --- | --- | --- | --- |
+| **Deck 1** | v26 | 28 | 43% | $0.46 | **Yes** |
+| Deck 2 | v32 | 31 | 55% | $0.94 | Not picked |
+| Deck 3 | v32 | 26 | 47% | $0.93 | Not picked |
+| Deck 4 | v26 | 30 | 50% | $0.52 | Not picked |
+
+- **v32 isn't better, and costs about twice as much.** Averages 28.5 (v32) and 29 (v26). Its look-first step has not run on any real brew: neither draft was 65% one list.
+- **The pick wasn't the closest match.** Deck 1 came third of four on matching cards. One pick, but it fits the owner's earlier point: play it first, card match second.
+- **The brewer saw the missing cards and passed.** All seven hidden cards tracked came back in some tool result in every brew. Three of the four decks went for Phyrexian Dreadnought plus Fling instead.
+- **Read over all of this day's rounds:** v27 to v32 show no gain the tests can see, while two brews of one prompt differ by up to 11 cards. The site stays on v26.
+
+---
+
+## 2026-12-30 · A second hidden deck: every brew copied a known Elves list, so v32 is still untested
+
+The owner: "Let's maybe try another deck?" and "Yeah go for it" to the round. Hidden deck: a 5-0 green Premodern deck from 2026-12-22, closest list in the brewer's data 27 of 60 (Elves, 2026-09-12). Prompt: "Green Premodern deck built around Winter Orb and Gaea's Cradle that locks up the opponent's mana while its own cheap creatures keep working". Opus 5.6, each version twice, $2.96.
+
+| Version | Match with the hidden deck | Shared with that one Elves list | Cost each |
+| --- | --- | --- | --- |
+| v26 (the site) | 27, 32 | 93%, 88% | $0.41, $0.44 |
+| v32 | 30, 31 | 90%, 85% | $1.02, $1.09 |
+
+- **No difference between the versions, at 2.5 times the cost for v32.** Copying the Elves list outright scores 27.
+- **The prompt was a bad test.** That Elves list already plays 4 Winter Orb and 4 Gaea's Cradle, so the prompt describes a proven deck and a near copy is a fair answer. The candidate check looked at the hidden deck's cards, not at the prompt's own pair. Check both from now on.
+- **v32's new step never ran:** its question needs a win-line card nobody plays, and there was none. That is by design (see v6 and v30), so it stays.
+- Bug fixed in `search_cards`, for every version: types sent as one string ("creature elf") matched nothing.
+
+---
+
+## 2026-12-30 · v31's four brews: no clear gain (average 23), and v32 built (not run)
+
+Same two prompts and hidden deck, Opus 5.6, each prompt twice, $5.18. Idea only: 17 and 28. Two cards named: 24 and 23. Average 23; v29 and v30 averaged 21.5. Two runs of one prompt differ by up to 11, so this is not a clear gain.
+
+**Why the search fix did little:** the brewer builds from memory. It opens with card_info on 30 to 70 cards it already has in mind. Of its 50 searches, 49 were by rules text and 5 were cut off. The free check had measured tag searches at 20 results, which this brewer almost never makes.
+
+Nine cards of the hidden deck had been missing. Over the four brews:
+
+| | Cards |
+| --- | --- |
+| Now played in a final deck | 2 (one in two decks, one in one) |
+| Looked up by name in at least two brews, not in a final deck | 4 |
+| Only inside another deck's list | 2 |
+| Never seen | 1 |
+
+- It never searched for fast mana or for cards that punish casting spells, in any brew.
+- Two brews left Stasis (17 and 28), two stayed (24 and 23). **So leaving Stasis isn't the lever it looked like after v30.**
+- The 28 was the only brew that opened another prison deck after the question. One brew answered the question without a single search.
+
+**The owner on the 28 of 60 deck** (shown as v31's, not blind; Howling Mine, Black Vise, Winter Orb and Tangle Wire on Ancient Tomb mana): "I think I would? I mean I see why it built that way". A tentative yes. So from here: would the owner play it comes first, the card match second.
+
+**v32** = v31, and after the question the brewer must search three function tags and open two other strategies before it submits again (sent back at most twice). One brew's evidence, so a guess. `brew-one.ts` now saves submissions in order with the searches.
+
+---
+
+## 2026-12-30 · Search was sorted for Commander; v31 built (not run)
+
+After v30, the question was whether the brewer never saw the hidden deck's missing cards, or saw them and passed. The saved brews can't say: they didn't keep searches. `brew-one.ts` now saves every search and what it returned. A free look at the search tool found this instead: **results have been sorted by Commander popularity and cut at 20 since the first version**, a stopgap meant to go once play rates arrived.
+
+`scripts/search-order-check.ts` (free): 58 real lists under 65% of any earlier list, each card searched by its own function tags in the deck's colors, plays counted only from earlier lists. Share of cards shown in the first 20:
+
+| | Cards | Commander order | Most played first | Mixed |
+| --- | --- | --- | --- | --- |
+| All | 819 | 76% | 93% | 92% |
+| Played before | 713 | 77% | 98% | 96% |
+| Not played before | 106 | 66% | 62% | 63% |
+
+**v31** = v30 with the mixed order (the two orders take turns), which costs unplayed cards the least. On 30 searches by function for the nine missing cards, three cards move from cut off to shown and none drops out. It shows cards; it doesn't show the brewer will pick them. One of the nine is still missed by the most natural searches because it lacks the tags; not fixed, since that would be a fix for one card.
+
+---
+
+## 2026-12-30 · v30's four brews: no closer (average 21.5 of 60, same as v29)
+
+Same two prompts and hidden deck, Opus 5.6 only, each prompt twice, $5.36.
+
+| Prompt | v28 | v29 | v30, run 1 | v30, run 2 |
+| --- | --- | --- | --- | --- |
+| Idea only | 18 | 15 | 24 | 15 |
+| Two cards named | 22 | 28 | 25 | 22 |
+
+- **No measurable gain.** Opus 5.6 averages 20, 21.5 and 21.5. The same prompt gave 24 and 15, so v29's 28 may have been luck too.
+- **The looser unplayed-card limit did its own job:** in run 1 the idea-only deck went 22, 23, 24 through its send-backs, where v29's fell from 22 to 14.
+- **What matters is whether it leaves Stasis.** Across v29 and v30, the four 5.6 brews that left average 23, the two that stayed 18.5. Those two described a Winter Orb deck and rejected it by argument, without playing it.
+- **Leaving isn't enough.** The decks that left all chose Winter Orb. None has tried the hidden deck's own way of slowing the game and finishing it.
+- The test game was against Enchantress in every brew of all three rounds.
+
+---
+
+## 2026-12-30 · v29's four brews: one closer (28 of 60), and v30 built (not run)
+
+Same two prompts, same hidden deck, v29, $5.01 (approved after I had queued it without asking; nothing ran before the yes).
+
+| Prompt | Model | v28 | v29 |
+| --- | --- | --- | --- |
+| Idea only | Opus 5.5 | 19 | 17 |
+| Idea only | Opus 5.6 | 18 | 15 |
+| Two cards named | Opus 5.5 | 24 | 25 |
+| Two cards named | Opus 5.6 | 22 | **28** (first draft 31) |
+
+- The question was asked in all four. Opus 5.6 left Stasis both times for a Winter Orb deck. Opus 5.5 described a second deck both times, called it worse and sent Stasis again.
+- **The one-unplayed-card limit worked against the question.** It sent back both of 5.6's new decks. The idea-only one fell from 22 to 14 in the rewrite. The hidden deck has three such cards.
+- The test game's fixes moved two decks away from the target, one card closer on one, no change on one.
+- One brew per cell: gaps of a few cards are noise. Free check on older Opus brews: v29's question would fire on 34 of 127 v13 brews, 13 of 99 v22 and 4 of 18 v24, some of them known decks with one new card.
+
+**v30** = v29 with two changes. A deck that has left the list it copied may keep up to three unplayed cards, a reason each, in the revision too; every other deck keeps the limit of one. The question is asked only when the win line needs a card no recent list in the format plays. The limit of three was then checked against real decks (`scripts/own-build-check.ts`, free, newest 400 lists a format, 60-card decks):
+
+| Closest earlier list | Real lists | Unplayed cards, average | More than one | More than three |
+| --- | --- | --- | --- | --- |
+| 65% or more | 2,631 | 0.03 | 0% | 0% |
+| 50 to 65% | 33 | 0.61 | 15% | 0% |
+| Under 50% | 25 | 2.56 | 68% | 32% |
+
+So three stays. Only 25 lists are that new, 3 of them Premodern. On saved Opus brews the narrower question fires on 13 instead of 51, and still on all four blind v28 brews. Of the 13, 5 look right and 8 are known decks with one unplayed card; it also now misses two expert ideas (Zur's Weirding, Nether Spirit). Replayed on v29's submissions, v30 would have let through the idea-only 5.6 deck at 22 of 60 that v29 turned into 14. It changes nothing for Opus 5.5, which never left Stasis. All 254 tests pass with the card index.
+
+---
+
+## 2026-12-30 · A blind test on one new deck: 24 of 60, and v29 built (not run)
+
+The owner: "Lets see if we can get the AI to brew really close to this without it knowing what the decklist is, didnt exist in our data base before", with a 5-0 Premodern League deck from 2026-12-29. The deck was kept outside the repo. The closest Premodern list the brewer loads shares 17 of its 60 cards (Stasis), and no list there plays Howling Mine. Two prompts, two models, v28, $3.69.
+
+| Prompt | Opus 5.5 | Opus 5.6 |
+| --- | --- | --- |
+| Idea only: "A deck that makes both players draw lots of extra cards, then kills the opponent with damage for the cards stuck in their hand" | 19 of 60 | 18 of 60 |
+| "Blue-black-red deck built around Howling Mine and Black Vise that keeps the opponent's hand full and kills them for it" | 24 (16 without the two named cards) | 22 (14) |
+
+- Every brew found the kill, 4 Howling Mine and 4 Black Vise, even from the idea alone.
+- Every brew put it in Stasis: 42 to 51 of 60 cards from one real list. None played the hidden deck's fast mana, Tangle Wire, Standstill or its finishers.
+- The stale check turned down Prosperity in both idea-only brews. It isn't the main cause: all but two of the missing cards were allowed.
+- One deck, one brew per cell. The match with one list also marks down a different deck that is just as good.
+
+**v29** = v28 plus one question (`src/harness/borrowed.ts`), asked when a brew is 65% or more one real list and its win line needs a card that strategy never plays: build a second version that isn't that deck, compare, submit the better one. **This is close to v6**, whose cap on every brew lost to v5 3-0 with the owner, so it is limited to new ideas inside old decks, and keeping the old deck with a reason is allowed. It was built after seeing the hidden deck, so a better score on this deck alone won't prove it. `brew-one.ts` now also saves every rejected submission.
+
+---
+
+## 2026-12-30 · v28's first four brews: the owner would play two
+
+The owner approved four v28 brews ($4.57) of the live prompt, "Mono blue skies/stompy deck that has some stax pieces and some creatures to kill with", and judged them without knowing the model: **"Modern A, Premodern A"**, read as yes to those and no to the other two.
+
+| Brew | Model | Steps | Cost | Would play |
+| --- | --- | --- | --- | --- |
+| Modern A | Opus 5.6 | 8 | $1.11 | yes |
+| Modern B | Opus 5.5 | 14 | $0.89 | no |
+| Premodern A | Opus 5.5 | 17 | $0.93 | yes |
+| Premodern B | Opus 5.6 | 16 | $1.65 | no |
+
+- One yes per model, so no reason yet to change models. Opus 5.6 cost about 50% more here.
+- The test game cut 2 Trinisphere from both Modern drafts, where they taxed the deck's own cheap spells, and 3 Gilded Drake from both Premodern main decks.
+- Premodern B ended with 3 Masticore beside 12 of its own lock pieces, the "Big whiff" complaint again. They came in with the revision, after the stale check turned down Rishadan Airship.
+- The page showed the brewer's one-line plan with each deck. The exact prompt of the earlier Premodern whiff isn't logged, so this isn't a strict rerun of it. The lists are the October 14 data.
+
+---
+
+## 2026-12-30 · v27 and v28 built: cards that fight their own deck, and the test game back (not run)
+
+The owner: "I would very much like to continue to iterate on the ai for deck brewing", and on today's decks: **"It's just not good enough yet"**. No paid run was made.
+
+**Where it falls short.** v26 fixed cards nobody plays. The second live brew ("Big whiff", Premodern) was the other kind: every card is played in the format, and they don't fit each other. Nothing in the live brewer looks for that.
+
+**v27** = v26 plus one question from `submit_deck` (`src/harness/fit.ts`). Code reads the rules text and asks about: a creature that stays tapped, a card that ends up with the opponent, a sweeper that kills 6 or more of the deck's own creatures, land destruction or nonbasic hate that hits its own mana, and cards that need mana every turn beside 4 or more of its own mana locks. The brewer changes the deck or gives a reason, once. No card names in it, and no model call of its own.
+
+**v28** = v27, then v19's test game and one revision. The automatic score dropped v19 (the game itself -0.4), but the owner's blind panel leaned towards it (13 of 17 against v13's 10, not proven), and the live site never had it. The revision now answers to every v27 check.
+
+**The free check** (`scripts/fit-check.ts`, card text from Scryfall):
+
+| Decks | Get a question |
+| --- | --- |
+| Saved Opus brews, v13 and later | 12 of 289 (4%) |
+| Real players' lists (`evals/brewers`) | 5 of 92 (5%) |
+
+- On the "Big whiff" deck it asks about all three things the owner named: Phyrexian Colossus, Gilded Drake, and Masticore under the deck's own locks. The check was written after reading those notes, so this shows it works as built, not that it generalizes.
+- It asks real decks as often as brews, so a note is a question and not a sign of a bad deck. It also asks about v13's Extravagant Spirit deck, which the owner liked.
+- It speaks up on about 1 brew in 25. It can't lift the average deck much by itself. The test game is the bigger bet.
+- The first version flagged 26 brews. Modes a player can skip, sweepers on permanents, and creatures that untap themselves were noise and came out. That was tuned on these same decks.
+
+**Also:** `run-round4.ts` ran v2 without a word when asked for v25 or v26; both are now wired in, with v27 and v28. No saved run was affected (none was made). Claude Opus 5.6 is in the model list at the same price as 5.5, not tried yet. The site stays on v26 and Opus 5.5.
 
 ---
 

@@ -62,11 +62,14 @@ function fitsColors(card: Card, colors: Set<string>): boolean {
   return card.identity.every((c) => colors.has(c));
 }
 
+export type SearchSort = "commander" | "played" | "mixed";
+
 /**
- * Filter the card pool. Sorted by EDHREC rank as a rough popularity
- * proxy until Decklist Data play rates arrive (step 6).
+ * Filter the card pool. Sorted by EDHREC rank, a Commander popularity number, unless `plays` says how many
+ * recent lists in the format play a card (harness v31). "played" puts the most played first; "mixed" takes
+ * turns between that order and the Commander one, so cards nobody plays still get half the places.
  */
-export function searchCards(index: CardIndex, raw: SearchCardsInput): SearchResult {
+export function searchCards(index: CardIndex, raw: SearchCardsInput, sort: SearchSort = "commander", plays?: (card: Card) => number): SearchResult {
   const input = SearchCardsInput.parse(raw);
   const format = getFormat(input.format);
   if (!format) throw new Error(`Unknown format "${input.format}".`);
@@ -83,7 +86,7 @@ export function searchCards(index: CardIndex, raw: SearchCardsInput): SearchResu
     return { tag: t, set };
   });
   const colors = input.colors ? new Set(input.colors) : null;
-  const types = (input.types ?? []).map((t) => t.toLowerCase());
+  const types = (input.types ?? []).flatMap((t) => t.toLowerCase().split(/[\s,]+/)).filter(Boolean);
   const text = input.text?.toLowerCase();
   const keyword = input.keyword?.toLowerCase();
 
@@ -123,6 +126,13 @@ export function searchCards(index: CardIndex, raw: SearchCardsInput): SearchResu
       (a.card.edhrecRank ?? Infinity) - (b.card.edhrecRank ?? Infinity) ||
       a.card.name.localeCompare(b.card.name),
   );
+
+  if (plays && sort !== "commander") {
+    const count = new Map(hits.map((h) => [h, plays(h.card)]));
+    const byPlay = hits.filter((h) => count.get(h)! > 0).sort((a, b) => count.get(b)! - count.get(a)!); // stable: ties keep the Commander order
+    const turns = sort === "played" ? [...byPlay, ...hits] : hits.flatMap((h, i) => (byPlay[i] ? [byPlay[i], h] : [h]));
+    hits.splice(0, hits.length, ...new Set(turns));
+  }
 
   return {
     format: format.name,

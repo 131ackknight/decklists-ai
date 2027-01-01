@@ -1,6 +1,6 @@
 # Scripts
 
-66 scripts. Each line below is the first sentence of the script's own header comment, and the header says how to run it. The [build log](../BUILD_LOG.md) has the question each one was written for and what it found.
+70 scripts. Each line below is the first sentence of the script's own header comment, and the header says how to run it. The [build log](../BUILD_LOG.md) has the question each one was written for and what it found.
 
 ## Runs that call the model (paid)
 
@@ -15,6 +15,7 @@ Each needs an Anthropic API key and records itself in `evals/runs.jsonl`. `run-r
 | [gem-test.ts](gem-test.ts) | Can the AI recognize a hidden gem when it's shown one? |
 | [judge-test.ts](judge-test.ts) | Can Opus tell the right listed spells from the wrong ones when asked directly? |
 | [land-note-test.ts](land-note-test.ts) | A land note, with the AI making the swaps, tested on saved decks (2026-11-10). |
+| [feedback-test.ts](feedback-test.ts) | Does feedback make a finished brew better, and does it matter who gives it? (2026-12-31) |
 | [land-step-test.ts](land-step-test.ts) | The owner's land step, tested on saved decks (2026-11-08): "add a land step, like reads cards if it needs extra lands, and making sure the manabase makes sense." |
 | [picker-test.ts](picker-test.ts) | Can the AI pick the deck the owner would play? |
 | [playtest.ts](playtest.ts) | Text playtest (2026-10-24): does playing a deck out find what the owner found? |
@@ -80,6 +81,9 @@ Each was written to answer one question in the build log. They read saved builds
 | [ceiling-check.ts](ceiling-check.ts) | What is the best possible score on this test, and what does the prompt hide? |
 | [color-rule-check.ts](color-rule-check.ts) | What would a color rule do? |
 | [consensus-check.ts](consensus-check.ts) | Would a vote over several builds of the same deck beat one build? |
+| [search-order-check.ts](search-order-check.ts) | How often a search by function shows the cards real new decks went on to play, under three result orders. |
+| [own-build-check.ts](own-build-check.ts) | How many unplayed cards real decks keep, by how close they are to an earlier list (sets v30's limit). |
+| [fit-check.ts](fit-check.ts) | How often the v27 check (src/harness/fit.ts) speaks up on saved brews and on real players' lists. |
 | [idea-lands-check.ts](idea-lands-check.ts) | Do lands come back when the brewer has the deck's idea? |
 | [land-cut-check.ts](land-cut-check.ts) | The lands the brewer cut from, and added to, the list it built on: which were mistakes? |
 | [land-fix-check.ts](land-fix-check.ts) | Can code fix the lands from real decks in the deck's own colors? |

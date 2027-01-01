@@ -27,6 +27,8 @@ export interface ToolCallRecord {
   accepted?: boolean;
   /** Which pipeline stage made the call. */
   stage?: string;
+  /** For the reading tools: the card names that came back, so "never saw it" and "saw it and passed" can be told apart later. */
+  returned?: string[];
   /** For rejected submissions: why, so failures can be diagnosed from the results file. */
   rejected?: string[];
 }
@@ -106,12 +108,12 @@ export async function runStage(opts: {
     for (; steps < maxSteps; steps++) {
       const stream = opts.client.messages.stream({
         model: model.id,
-        max_tokens: 32000,
+        max_tokens: model.effortLevel && model.effortLevel !== "high" ? 64000 : 32000, // more thinking counts against it
         system,
         tools,
         messages,
         cache_control: { type: "ephemeral" },
-        ...(model.effort ? { output_config: { effort: "high" as const } } : {}),
+        ...(model.effort ? { output_config: { effort: model.effortLevel ?? ("high" as const) } } : {}),
       });
       const message = await stream.finalMessage();
       addUsage(usage, usageOf(model, message.usage));
@@ -127,11 +129,11 @@ export async function runStage(opts: {
         break;
       }
       const uses = message.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
-      if (uses.length === 0) break;
       if (message.stop_reason === "max_tokens") {
-        error = "A tool call was cut off at max_tokens.";
+        error = uses.length ? "A tool call was cut off at max_tokens." : "An answer ran out of room (max_tokens) before calling a tool.";
         break;
       }
+      if (uses.length === 0) break;
 
       messages.push({ role: "assistant", content: message.content });
       const results: Anthropic.ToolResultBlockParam[] = uses.map((u) => {
@@ -147,10 +149,14 @@ export async function runStage(opts: {
               ...(body.reason ? [body.reason, ...(body.cards ?? [])] : []),
               ...(body.coachNotes ?? []).map((n: { id: string; message: string }) => `coach ${n.id}: ${n.message}`),
               ...(body.cardNotes ?? []).map((n: { id: string; message: string }) => `card ${n.id}: ${n.message}`),
+              ...(body.staleNote ?? []).map((n: string) => `stale: ${n}`),
+              ...(body.borrowedNote ? [`borrowed: ${body.borrowedNote}`] : []),
+              ...(body.fitNotes ?? []).map((n: { id: string; message: string }) => `${n.id}: ${n.message}`),
               ...(body.stapleNote ?? []).map((n: string) => `staple: ${n}`),
             ];
           }
         }
+        else if (!r.isError) record.returned = returnedNames(r.content);
         if (r.isError) record.rejected = [r.content.slice(0, 300)];
         toolCalls.push(record);
         return { type: "tool_result", tool_use_id: u.id, content: r.content, is_error: r.isError || undefined };
@@ -164,6 +170,25 @@ export async function runStage(opts: {
     error = err instanceof Anthropic.APIError ? `API ${err.status}: ${err.message}` : (err as Error).message;
   }
   return { text, toolCalls, usage, steps, stopReason, error };
+}
+
+/** Every card name in a tool result, or tag for find_tags, in order, without repeats. Names card_info couldn't find don't count. */
+export function returnedNames(content: string): string[] {
+  const names = new Set<string>();
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== "object") return;
+    const o = v as Record<string, unknown>;
+    if (o.found === false) return;
+    for (const id of [o.name, o.tag]) if (typeof id === "string") names.add(id);
+    Object.values(o).forEach(walk);
+  };
+  try {
+    walk(JSON.parse(content));
+  } catch {
+    return [];
+  }
+  return [...names];
 }
 
 /** Harness v2: one loop with every tool and the v2 system prompt. */
@@ -247,6 +272,16 @@ export async function brewV5(
     staleCheck?: boolean;
     /** Harness v26: that check on every submission, with a reason taken for one such card at most. */
     staleHard?: boolean;
+    /** Harness v27: one question about cards that work against their own deck (fit.ts). */
+    fitCheck?: boolean;
+    /** Harness v29: one question when a new idea was dropped into an existing deck (borrowed.ts). */
+    borrowedCheck?: boolean;
+    /** Harness v32: see ToolContext. */
+    lookCheck?: boolean;
+    /** Harness v31: see ToolContext. */
+    searchSort?: ToolContext["searchSort"];
+    /** Harness v30: see ToolContext. */
+    ownBuildCheck?: boolean;
   } = { system: V5_SYSTEM_PROMPT },
 ): Promise<BrewResult> {
   const started = Date.now();
@@ -265,6 +300,11 @@ export async function brewV5(
     needsMax: variant.needsMax,
     staleCheck: variant.staleCheck,
     staleHard: variant.staleHard,
+    fitCheck: variant.fitCheck,
+    borrowedCheck: variant.borrowedCheck,
+    ownBuildCheck: variant.ownBuildCheck,
+    searchSort: variant.searchSort,
+    lookCheck: variant.lookCheck,
   };
   if (variant.maxCopyRate != null) ctx.lock = { cards: [], maxCopyRate: variant.maxCopyRate };
   const key = req.format ? getFormat(req.format)?.key : undefined;
@@ -477,6 +517,120 @@ export function brewV26(
   });
 }
 
+/** What submit_deck enforces from v27 on, in the brew and in a revision of it. */
+const V27_CHECKS = {
+  requireWinLine: true,
+  strictBrew: true,
+  requireNeeds: true,
+  cardChecksV2: true,
+  needsMax: 16,
+  staleCheck: true,
+  staleHard: true,
+  fitCheck: true,
+} satisfies Partial<ToolContext>;
+
+/**
+ * Harness v27 (2026-12-30): v26 plus one question about cards that work against their own deck (fit.ts).
+ * v26 catches cards nobody plays; the owner's second live brew was a "big whiff" made of cards people do
+ * play, that didn't fit each other. No model call of its own: at most one more submission. Run it on the
+ * date-correct card pool, like v22 (the runner's job).
+ */
+export function brewV27(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  return brewV5(client, model, req, deps, onStep, { system: V12_SYSTEM_PROMPT, extraTools: ["played_with"], ...V27_CHECKS });
+}
+
+/**
+ * Harness v28 (2026-12-30): v27, then v19's test game and one revision. The game was dropped with v19 on
+ * the automatic score (-0.4 on the same decks), but it is the only step the owner's blind panel leaned
+ * towards (13 of 17 against v13's 10, not proven), and the live site never had it. The revision keeps
+ * every v27 check, so a fix can't bring back a card nobody plays.
+ */
+export function brewV28(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  return withTestGame(brewV27, V27_CHECKS, client, model, req, deps, onStep);
+}
+
+/**
+ * Harness v29 (2026-12-30): v28, plus one question in the brew when a new idea was dropped into an existing
+ * deck (borrowed.ts). In a blind test on a deck nobody had played before, four v28 brews found its kill and
+ * all four put it in the same known prison deck, 42 to 51 of 60 cards from one list. The revision doesn't
+ * ask again: it fixes the deck the brew settled on.
+ */
+export function brewV29(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  const build: typeof brewV13 = (c, m, r, d, step) => brewV5(c, m, r, d, step, { system: V12_SYSTEM_PROMPT, extraTools: ["played_with"], ...V27_CHECKS, borrowedCheck: true });
+  return withTestGame(build, V27_CHECKS, client, model, req, deps, onStep);
+}
+
+/**
+ * Harness v30 (2026-12-30): v29 with two changes from its first four brews. The unplayed-card limit sent back
+ * both decks that left the old list, so such a deck may now keep up to OWN_BUILD_KEEP_CARDS with a reason
+ * each, in the revision too. And the question is asked only when the win line needs a card no recent list in
+ * the format plays, since v29's also spoke up on known decks with one new card.
+ */
+export function brewV30(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  const checks = { ...V27_CHECKS, ownBuildCheck: true };
+  const build: typeof brewV13 = (c, m, r, d, step) => brewV5(c, m, r, d, step, { system: V12_SYSTEM_PROMPT, extraTools: ["played_with"], ...checks, borrowedCheck: true });
+  return withTestGame(build, checks, client, model, req, deps, onStep);
+}
+
+/**
+ * Harness v31 (2026-12-30): v30, with search results ordered by the format's own play. Since the first
+ * version, search has been sorted by Commander popularity and cut at 20, a stopgap that was meant to go once
+ * play rates arrived (BUILD_LOG, step 5). scripts/search-order-check.ts compares the orders.
+ */
+export function brewV31(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  const checks = { ...V27_CHECKS, ownBuildCheck: true, searchSort: "mixed" as const };
+  const build: typeof brewV13 = (c, m, r, d, step) => brewV5(c, m, r, d, step, { system: V12_SYSTEM_PROMPT, extraTools: ["played_with"], ...checks, borrowedCheck: true });
+  return withTestGame(build, checks, client, model, req, deps, onStep);
+}
+
+/**
+ * Harness v32 (2026-12-30): v31, and after the borrowed question the brewer must search three function tags
+ * and open two other strategies before it submits again. v31's saved searches showed it building from memory:
+ * 49 of 50 searches were by rules text, none was for fast mana, and one brew answered the question without a
+ * single search. The brew that came closest was the only one that opened another deck of the same kind.
+ */
+export function brewV32(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  const checks = { ...V27_CHECKS, ownBuildCheck: true, searchSort: "mixed" as const };
+  const build: typeof brewV13 = (c, m, r, d, step) => brewV5(c, m, r, d, step, { system: V12_SYSTEM_PROMPT, extraTools: ["played_with"], ...checks, borrowedCheck: true, lookCheck: true });
+  return withTestGame(build, checks, client, model, req, deps, onStep);
+}
+
 /**
  * Harness v23 (2026-11-10): v13's brew, then the usual color-fixing lands swapped in for the basic lands
  * the deck plays above the format's average (lands.ts swapUsualLands). The swap is code: no model call,
@@ -687,7 +841,7 @@ export function brewV18(client: Anthropic, model: ModelConfig, req: BrewRequest,
 }
 
 /** A fresh revision conversation: the deck, what was found wrong with it, and the same tools and checks as the brew. */
-async function reviseBrew(
+export async function reviseBrew(
   client: Anthropic,
   model: ModelConfig,
   req: BrewRequest,
@@ -696,6 +850,8 @@ async function reviseBrew(
   findings: string,
   instruction: string,
   onStep?: (step: number, note: string) => void,
+  /** The later harnesses' submit_deck checks, so a revision answers to the same rules as the brew. */
+  checks: Partial<ToolContext> = {},
 ): Promise<{ stage: StageResult; deck: SubmittedDeck | null }> {
   const ctx: ToolContext = {
     ...deps,
@@ -707,6 +863,8 @@ async function reviseBrew(
     cardChecksV2: true,
     cardNoteRounds: 1,
     request: req.prompt,
+    ownBuild: deck.ownBuild,
+    ...checks,
   };
   for (const l of [...deck.main, ...deck.side]) ctx.seen.add(normalizeName(deps.index.getCard(l.name)?.name ?? l.name));
   const lines = (xs: { qty: number; name: string }[]) => xs.map((l) => `${l.qty} ${l.name}`).join("\n");
@@ -715,6 +873,7 @@ async function reviseBrew(
     `The player asked: ${req.prompt}`,
     `You built this deck:\n${lines(deck.main)}\n\nSideboard\n${lines(deck.side)}`,
     deck.winLine ? `Its win line: ${deck.winLine.map((w) => `${w.card} (${w.does})`).join(" -> ")}` : "",
+    checks.fitCheck && deck.cardNoteResponses?.length ? `Reasons you gave for cards you kept (send them again in cardNoteResponses if those cards stay):\n${deck.cardNoteResponses.map((r) => `${r.id}: ${r.response}`).join("\n")}` : "",
     findings,
     instruction,
   ]
@@ -740,7 +899,20 @@ async function reviseBrew(
  * judged cards one at a time and moved no yardstick. Owner: "build the lean v19
  * on v13 (playtest instead of the reviewer, 1 game, top 3 problems)."
  */
-export async function brewV19(
+export function brewV19(
+  client: Anthropic,
+  model: ModelConfig,
+  req: BrewRequest,
+  deps: { index: CardIndex; data: DataSource },
+  onStep?: (step: number, note: string) => void,
+): Promise<BrewResult> {
+  return withTestGame(brewV13, {}, client, model, req, deps, onStep);
+}
+
+/** A brew, one dealt game with it, and one revision of the problems the game showed (v19, v28). */
+async function withTestGame(
+  build: typeof brewV13,
+  checks: Partial<ToolContext>,
   client: Anthropic,
   model: ModelConfig,
   req: BrewRequest,
@@ -748,7 +920,7 @@ export async function brewV19(
   onStep?: (step: number, note: string) => void,
 ): Promise<BrewResult> {
   const started = Date.now();
-  const first = await brewV13(client, model, req, deps, onStep);
+  const first = await build(client, model, req, deps, onStep);
   if (!first.deck) return first;
   const usage = { ...first.usage };
   let cost = first.costUsd;
@@ -773,6 +945,7 @@ export async function brewV19(
     `You played it in a test game against ${tested.opponent}, the most-played deck in the format. The problems that hurt it most:\n${problems.map((p, i) => `${i + 1}. ${p.problem} Suggested fix: ${p.fix}`).join("\n")}`,
     "For each problem, either fix it (the suggested fix or a better one) or keep the deck as it is and say why in one line. Fix the deck's own plan first; don't fill it with cards for this one matchup. Look up any new card with card_info. Then resubmit the whole deck with submit_deck (same rules: winLine, winTurn, needs, exactly 60). Final answer: what you changed and why, in a few lines.",
     onStep,
+    checks,
   );
   addUsage(usage, revised.usage);
   cost += costUsd(model, revised.usage);

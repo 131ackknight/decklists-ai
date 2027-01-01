@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { CardIndex } from "@/cards/card-index";
 import { getFormat } from "@/cards/formats";
 import { normalizeName } from "@/cards/names";
-import { SearchCardsInput, searchCards } from "@/cards/search";
+import { SearchCardsInput, searchCards, type SearchSort } from "@/cards/search";
 import { compareToArchetype } from "@/checker/archetype-mana";
 import { checkDeck, type CheckResult } from "@/checker/check";
 import { cardsSeen, probAtLeast, probEachGroup } from "@/checker/odds";
@@ -11,6 +11,8 @@ import type { DataSource, QtyName } from "@/data/source";
 import { goldfish } from "@/sim/goldfish";
 import { synergyModelFor, synergyScore } from "@/synergy/feature-synergy";
 import { coachNotes, formatStaples, partnerNotes, PlanInput, type CoachNote, type Plan } from "@/coach/coach";
+import { BORROWED_RATE, borrowedDeck, LOOK_ROUNDS, LOOK_STRATEGIES, LOOK_TAG_SEARCHES, OWN_BUILD_KEEP_CARDS } from "./borrowed";
+import { fitNotes } from "./fit";
 import { STALE_HARD_ROUNDS, STALE_KEEP_COPIES, STALE_KEEP_CARDS, staleUnnamed } from "./stale";
 
 /** State shared by one brew's tool calls. */
@@ -50,6 +52,22 @@ export interface ToolContext {
   staleRounds?: number;
   /** Harness v26: the stale check runs on every submission (up to STALE_HARD_ROUNDS send-backs), and only one such card (up to 4 copies) may stay with a reason. */
   staleHard?: boolean;
+  /** Harness v27: ask once about cards that work against their own deck (fit.ts). */
+  fitCheck?: boolean;
+  fitRounds?: number;
+  /** Harness v29: ask once when a new idea was dropped into an existing deck (borrowed.ts). */
+  borrowedCheck?: boolean;
+  borrowedRounds?: number;
+  /** Harness v30: the question is asked only about ideas no recent list plays, and a deck that then leaves the old list may keep more unplayed cards. */
+  ownBuildCheck?: boolean;
+  /** Set for the revision when the brew was such a deck. */
+  ownBuild?: boolean;
+  /** Harness v31: order search results by what the format's recent lists play, not by Commander popularity alone. */
+  searchSort?: SearchSort;
+  /** Harness v32: after the borrowed question, the brewer must open other decks and search by tag before it submits again. */
+  lookCheck?: boolean;
+  /** What it has looked at since the question; set when the question is asked. */
+  looked?: { from: string; strategies: Set<string>; tags: Set<string>; rounds: number };
 }
 
 export interface EnginePlan {
@@ -87,6 +105,8 @@ export interface SubmittedDeck {
   winLine?: { card: string; does: string }[];
   winTurn?: number;
   winLineDrawnPct?: number;
+  /** Harness v30: built away from the existing list it first copied. */
+  ownBuild?: boolean;
   /** Harness v12: what each requested card needs, and the cards that provide it. */
   needs?: { for: string; role: string; cards: string[]; copies: number }[];
   cardNotes?: CoachNote[];
@@ -96,6 +116,22 @@ export interface SubmittedDeck {
   /** Harness v4: the plan, the coach's notes on the accepted deck, and the brewer's answers. */
   plan?: Plan | null;
   coach?: { notes: CoachNote[]; responses: { id: string; response: string }[]; rounds: number };
+}
+
+const playCache = new WeakMap<DataSource, Map<string, Map<string, number>>>();
+/** How many recent lists in the format play a card, main or side. */
+function playCounts(ctx: ToolContext, format: string): (card: { name: string }) => number {
+  const formats = playCache.get(ctx.data) ?? playCache.set(ctx.data, new Map()).get(ctx.data)!;
+  let counts = formats.get(format);
+  if (!counts) {
+    counts = new Map();
+    for (const l of ctx.data.recentLists(format)) {
+      for (const n of new Set([...l.main, ...l.side].map((c) => normalizeName(ctx.index.getCard(c.name)?.name ?? c.name)))) counts.set(n, (counts.get(n) ?? 0) + 1);
+    }
+    formats.set(format, counts);
+  }
+  const found = counts;
+  return (card) => found.get(normalizeName(card.name)) ?? 0;
 }
 
 interface ToolDef<S extends z.ZodTypeAny> {
@@ -223,7 +259,10 @@ export const TOOLS = [
       "Search every real card by what it does. This is the authority on what exists and what is legal: if a search finds nothing, try other tags or rules text before concluding a card doesn't exist.",
     schema: SearchCardsInput,
     run: (input, ctx) => {
-      const result = searchCards(ctx.index, input);
+      for (const t of [...(input.tags ?? []), ...(input.allTags ?? [])]) if (ctx.index.tagWithDescendants(t).size) ctx.looked?.tags.add(t);
+      const format = getFormat(input.format);
+      const plays = ctx.searchSort && format && ctx.data.hasFormat(format.key) ? playCounts(ctx, format.key) : undefined;
+      const result = searchCards(ctx.index, input, ctx.searchSort, plays);
       remember(ctx, result.cards.map((c) => c.name));
       return result;
     },
@@ -287,6 +326,7 @@ export const TOOLS = [
     run: ({ format, strategy }, ctx) => {
       const a = ctx.data.archetype(formatKey(format), strategy);
       if (!a) return { found: false, hint: "Use a strategy name exactly as the meta tool returns it." };
+      ctx.looked?.strategies.add(a.strategy);
       const rows = (xs: typeof a.main, n: number) =>
         xs.slice(0, n).map((c) => ({ name: c.name, adoptionPercent: pct(c.adoption), avgCopies: Math.round(c.avgCopies * 10) / 10 }));
       remember(ctx, [...a.main, ...a.side].map((c) => c.name));
@@ -713,14 +753,42 @@ export const TOOLS = [
           }
         }
       }
+      // Harness v29: a new idea inside an existing deck. Before the card-level checks: it can change most of the deck.
+      if (ctx.borrowedCheck && input.label !== "stock" && (ctx.borrowedRounds ?? 0) < 1) {
+        const b = borrowedDeck(ctx.index, ctx.data, key, input.main, input.winLine ?? [], ctx.request ?? "", ctx.ownBuildCheck);
+        if (b) {
+          ctx.borrowedRounds = (ctx.borrowedRounds ?? 0) + 1;
+          if (ctx.lookCheck) ctx.looked = { from: b.strategy, strategies: new Set(), tags: new Set(), rounds: 0 };
+          return {
+            accepted: false,
+            borrowedNote: `${b.shared} of ${b.size} cards are the ${b.strategy} list from ${b.date}, and no recent ${b.strategy} list plays ${b.newCards.join(" or ")}. That deck was proven at a different plan; its other cards were never chosen for yours.`,
+            howToProceed: `Build a second version of the same plan that is not a ${b.strategy} deck. Start from the win line and pick every other card, the lands included, for what the line needs: how to land it early, how to keep the opponent from getting out of it, how to finish. ${ctx.lookCheck ? `Look before you build: write down the jobs the plan needs done, find the tags for them with find_tags, and search at least ${LOOK_TAG_SEARCHES} different tags with search_cards (your own list of cards from memory is what led to the ${b.strategy} deck). Then open at least ${LOOK_STRATEGIES} other strategies from meta with archetype, ones that do some of the same jobs in another way, and see what they use. ` : "Search by function for each job. "}Then compare the two on the player's request alone, not on which has results, and submit the better one. If that is the ${b.strategy} version, use shellReason to say what the second version was and why it is worse.`,
+          };
+        }
+      }
+      // Harness v32: the second version has to come from looking, not from the same memory as the first.
+      if (ctx.looked && input.label !== "stock" && ctx.looked.rounds < LOOK_ROUNDS) {
+        const others = [...ctx.looked.strategies].filter((s) => s !== ctx.looked!.from).length;
+        const errors = [
+          ...(ctx.looked.tags.size < LOOK_TAG_SEARCHES ? [`You have searched ${ctx.looked.tags.size} of at least ${LOOK_TAG_SEARCHES} function tags for the plan's jobs since the ${ctx.looked.from} question (find_tags, then search_cards with tags).`] : []),
+          ...(others < LOOK_STRATEGIES ? [`You have opened ${others} of at least ${LOOK_STRATEGIES} strategies other than ${ctx.looked.from} (meta, then archetype).`] : []),
+        ];
+        if (errors.length) {
+          ctx.looked.rounds++;
+          return { accepted: false, errors, howToProceed: "Look first, then decide again which version is better for the player's request, and submit it." };
+        }
+      }
       // Harness v25: spells no recent list in the format plays, not new, and not asked for: replace or justify, once.
       // v26 (staleHard): every submission, at most STALE_HARD_ROUNDS times so a brew can't be lost to it, and only
       // one such card (up to 4 copies) may stay with a reason; real decks play about that many.
+      const ownBuild = !!ctx.ownBuildCheck && (!!ctx.ownBuild || (ctx.borrowedRounds ?? 0) > 0) && (ctx.data.copyRate(key, input.main)?.rate ?? 0) < BORROWED_RATE;
+      const keepCards = ownBuild ? OWN_BUILD_KEEP_CARDS : STALE_KEEP_CARDS;
+      const keepCopies = ownBuild ? OWN_BUILD_KEEP_CARDS * 4 : STALE_KEEP_COPIES;
       if (ctx.staleCheck && (ctx.staleRounds ?? 0) < (ctx.staleHard ? STALE_HARD_ROUNDS : 1)) {
         const answered = new Set((input.cardNoteResponses ?? []).map((r) => r.id.toLowerCase()));
         const all = staleUnnamed(ctx.index, ctx.data, key, input.main, ctx.request ?? "");
         const kept = all.filter((c) => answered.has(`stale-${c.name.toLowerCase()}`));
-        const tooMany = !!ctx.staleHard && (kept.length > STALE_KEEP_CARDS || kept.reduce((n, c) => n + c.qty, 0) > STALE_KEEP_COPIES);
+        const tooMany = !!ctx.staleHard && (kept.length > keepCards || kept.reduce((n, c) => n + c.qty, 0) > keepCopies);
         const stale = tooMany ? all : all.filter((c) => !kept.includes(c));
         if (stale.length) {
           ctx.staleRounds = (ctx.staleRounds ?? 0) + 1;
@@ -730,9 +798,24 @@ export const TOOLS = [
           return {
             accepted: false,
             staleNote: stale.map((c) => `${c.name} (${c.qty})`),
-            howToProceed: ctx.staleHard
+            howToProceed: ownBuild
+              ? `${why} That can be right in a deck nobody has built yet, so judge each by what it does for the plan, not by who plays it. Keep up to ${keepCards} that do a job the plan needs better than any played card: resubmit with cardNoteResponses using id 'stale-<card name>' saying which job. Replace the rest with a card that does the same job, and keep the plan.${tooMany ? ` You kept ${kept.length}: keep at most ${keepCards}.` : ""}`
+              : ctx.staleHard
               ? `${why} Most cards like these are wrong: real decks play at most one. Replace each with ${find}. You may keep one of them, up to ${STALE_KEEP_COPIES} copies, if it truly earns its slot: resubmit with cardNoteResponses using id 'stale-<card name>' saying why.${tooMany ? ` You kept ${kept.length} (${kept.reduce((n, c) => n + c.qty, 0)} copies): keep at most one.` : ""}`
               : `${why} Replace each with ${find}, or resubmit with cardNoteResponses using id 'stale-<card name>' saying why it stays.`,
+          };
+        }
+      }
+      // Harness v27: cards that work against their own deck. Asked once; a change or a reason both answer it.
+      if (ctx.fitCheck && input.label !== "stock" && (ctx.fitRounds ?? 0) < 1) {
+        const answered = new Set((input.cardNoteResponses ?? []).map((r) => r.id.toLowerCase()));
+        const open = fitNotes(ctx.index, input.main).filter((n) => !answered.has(n.id.toLowerCase()));
+        if (open.length) {
+          ctx.fitRounds = (ctx.fitRounds ?? 0) + 1;
+          return {
+            accepted: false,
+            fitNotes: open.map(({ id, message }) => ({ id, message })),
+            howToProceed: "These cards may work against this deck. Good decks do this on purpose when the payoff is worth it, so judge each one: replace the card, change the cards around it, or keep it and resubmit with cardNoteResponses under its id, naming the cards in this deck that make it work.",
           };
         }
       }
@@ -774,6 +857,7 @@ export const TOOLS = [
         donor: input.donor ?? null,
         warnings: result.warnings.map((w) => w.message),
         ...(input.winLine ? { winLine: input.winLine, winTurn: input.winTurn, winLineDrawnPct } : {}),
+        ...(ownBuild ? { ownBuild } : {}),
         ...(input.needs ? { needs: input.needs, cardNoteResponses: input.cardNoteResponses } : {}),
         ...(ctx.cardChecksV2 && input.label !== "stock" ? { partnerHints: partnerNotes(ctx.index, ctx.data, key, input.main, ctx.request) } : {}),
       };
